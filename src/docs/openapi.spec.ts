@@ -1037,6 +1037,7 @@ describe('responses against docs/openapi.yaml', () => {
                 body: UPLOAD,
                 arrange: () => undefined
             },
+            ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{}'),
             ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{"ok":true}', { method: 'delete', headers: AS_ADMIN }),
             refused('delete', `${types}/{pluginId}`, '403', `${types}/plugin-1`, undefined, '{}'),
             ...proxied(`${assets}/{assetId}`, `${assets}/asset-1`, '{"ok":true}'),

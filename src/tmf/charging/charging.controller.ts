@@ -77,6 +77,11 @@ export class ChargingController {
         return this.proxy.forward(req, res, { upstream: 'charging', path: `${API}/assetTypes`, responseHeaders: PRIVATE });
     }
 
+    @Get('api/assetManagement/assetTypes/:pluginId')
+    assetType(@Param('pluginId', ResourceIdPipe) pluginId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+        return this.proxy.forward(req, res, { upstream: 'charging', path: assertSafePath(`${API}/assetTypes/${encodeURIComponent(pluginId)}`), search: '', responseHeaders: PRIVATE });
+    }
+
     @UseGuards(AdministratorGuard)
     @Post('api/assetManagement/assetTypes/installJob')
     installAssetType(@Req() req: Request, @Res() res: Response): Promise<void> {

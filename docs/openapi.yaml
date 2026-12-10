@@ -5921,6 +5921,39 @@ paths:
         '504':
           $ref: '#/components/responses/UpstreamUnreachable'
   /charging/api/assetManagement/assetTypes/{pluginId}:
+    get:
+      tags: [charging]
+      operationId: getAssetType
+      summary: A plugin
+      description: For a user who is logged in. The answer is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: pluginId
+          in: path
+          required: true
+          description: The identifier of the plugin.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example: {}
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
     delete:
       tags: [charging]
       operationId: removeAssetType

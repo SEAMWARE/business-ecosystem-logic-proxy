@@ -265,6 +265,16 @@ describe('the plugins', () => {
         expect((await call(TYPES)).status).toBe(401);
     });
 
+    it('are read one by one by any user', async () => {
+        expect((await call(`${TYPES}/plugin-1`, { headers: LOGGED_IN })).status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'GET', url: `${TYPES}/plugin-1` });
+        upstream.reset();
+        upstream.answer((answer) => upstream.json(answer, 200, '{}'));
+        expect((await call(`${TYPES}/plugin-1`)).status).toBe(401);
+        expect((await call(`${TYPES}/a%2Fb`, { headers: LOGGED_IN })).status).toBeGreaterThanOrEqual(400);
+        expect(upstream.seen).toBeUndefined();
+    });
+
     it('are installed by an administrator, with the file as it comes', async () => {
         const data = new FormData();
         data.set('file', new Blob(['zip bytes']), 'plugin.zip');
