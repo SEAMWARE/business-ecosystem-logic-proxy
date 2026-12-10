@@ -227,6 +227,90 @@ describe('the body is read after the user is known', () => {
     });
 });
 
+describe('the file of an upload as multipart', () => {
+    const form = () => {
+        const data = new FormData();
+        data.set('file', new Blob(['hello'], { type: 'text/plain' }), 'a.txt');
+        data.set('json', JSON.stringify({ contentType: 'text/plain', isPublic: false }));
+        return data;
+    };
+
+    it('is sent on as it comes, to a logged in user', async () => {
+        const res = await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, { method: 'POST', headers: LOGGED_IN, body: form() });
+        expect(res.status).toBe(200);
+        expect(upstream.seen?.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+        expect(upstream.seen?.body).toContain('hello');
+        expect(upstream.seen?.headers).toMatchObject({ 'x-party-id': 'p-ana' });
+    });
+
+    it('is private', async () => {
+        expect((await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, { method: 'POST', body: form() })).status).toBe(401);
+        expect(upstream.seen).toBeUndefined();
+    });
+
+    it('is refused with no body at all', async () => {
+        expect((await call('/charging/api/assetManagement/assets/uploadJob', { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS } })).status).toBe(400);
+        expect(upstream.seen).toBeUndefined();
+    });
+});
+
+describe('the plugins', () => {
+    const TYPES = '/charging/api/assetManagement/assetTypes';
+
+    it('are listed for any user, and what the backend answers is not kept', async () => {
+        const res = await call(`${TYPES}?x=1`, { headers: LOGGED_IN });
+        expect(res.status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'GET', url: `${TYPES}?x=1` });
+        expect(res.headers.get('cache-control')).toMatch(/no-store|private/);
+        expect((await call(TYPES)).status).toBe(401);
+    });
+
+    it('are read one by one by any user', async () => {
+        expect((await call(`${TYPES}/plugin-1`, { headers: LOGGED_IN })).status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'GET', url: `${TYPES}/plugin-1` });
+        upstream.reset();
+        upstream.answer((answer) => upstream.json(answer, 200, '{}'));
+        expect((await call(`${TYPES}/plugin-1`)).status).toBe(401);
+        expect((await call(`${TYPES}/a%2Fb`, { headers: LOGGED_IN })).status).toBeGreaterThanOrEqual(400);
+        expect(upstream.seen).toBeUndefined();
+    });
+
+    it('are installed by an administrator, with the file as it comes', async () => {
+        const data = new FormData();
+        data.set('file', new Blob(['zip bytes']), 'plugin.zip');
+        const res = await fetch(`${url}${TYPES}/installJob`, { method: 'POST', headers: AS_ADMIN, body: data });
+        expect(res.status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'POST', url: `${TYPES}/installJob` });
+        expect(upstream.seen?.body).toContain('zip bytes');
+        // With no length the upload goes chunked, and Django, which reads no body without one, finds no file in it
+        expect(upstream.seen?.headers['content-length']).toBe(String(upstream.seen?.bytes.length));
+        expect(upstream.seen?.headers['transfer-encoding']).toBeUndefined();
+        upstream.reset();
+        upstream.answer((answer) => upstream.json(answer, 200, '{}'));
+        expect((await fetch(`${url}${TYPES}/installJob`, { method: 'POST', headers: LOGGED_IN, body: data })).status).toBe(403);
+        expect(upstream.seen).toBeUndefined();
+    });
+
+    it('are removed by an administrator', async () => {
+        expect((await call(`${TYPES}/plugin-1`, { method: 'DELETE', headers: AS_ADMIN })).status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'DELETE', url: `${TYPES}/plugin-1` });
+        upstream.reset();
+        upstream.answer((answer) => upstream.json(answer, 200, '{}'));
+        expect((await call(`${TYPES}/plugin-1`, { method: 'DELETE', headers: LOGGED_IN })).status).toBe(403);
+        expect((await call(`${TYPES}/a%2Fb`, { method: 'DELETE', headers: AS_ADMIN })).status).toBeGreaterThanOrEqual(400);
+        expect(upstream.seen).toBeUndefined();
+    });
+
+    it('give the file of an asset to a logged in user', async () => {
+        expect((await call('/charging/api/assetManagement/assets/asset-1', { headers: LOGGED_IN })).status).toBe(200);
+        expect(upstream.seen).toMatchObject({ method: 'GET', url: '/charging/api/assetManagement/assets/asset-1' });
+        upstream.reset();
+        upstream.answer((answer) => upstream.json(answer, 200, '{}'));
+        expect((await call('/charging/api/assetManagement/assets/asset-1')).status).toBe(401);
+        expect(upstream.seen).toBeUndefined();
+    });
+});
+
 describe('the rest of /charging', () => {
     it.each([
         ['POST', '/charging/api/orderManagement/orders/refund'],
@@ -236,8 +320,9 @@ describe('the rest of /charging', () => {
         ['PUT', '/charging/api/orderManagement/notify/config'],
         ['DELETE', '/charging/api/orderManagement/notify/config'],
         ['GET', '/charging/api/orderManagement/notify/configured'],
-        ['GET', '/charging/api/assetManagement/assets/uploadJob'],
         ['GET', '/charging/api/assetManagement/assets'],
+        ['POST', '/charging/api/assetManagement/assetTypes'],
+        ['PUT', '/charging/api/assetManagement/assetTypes/plugin-1'],
         ['GET', '/charging/other'],
         ['GET', '/charging']
     ])('%s %s is not found, and the backend is not asked', async (method, path) => {

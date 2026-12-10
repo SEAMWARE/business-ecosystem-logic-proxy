@@ -70,7 +70,7 @@ const VALUE: AppConfig = {
         enabled: true,
         url: '',
         guestTokenPath: '/api/v1/dome/guest_token/',
-        dashboards: { businessInsightsNonLear: '', businessInsightsLear: '', usageMonitor: '' },
+        dashboards: [],
         timeoutMs: 10000
     },
     compliance: { enabled: true, serverUrl: '', timeoutMs: 120000, maxFiles: 20, maxFileMb: 20, fileOrigins: [] },

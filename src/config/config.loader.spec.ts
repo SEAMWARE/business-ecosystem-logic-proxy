@@ -718,6 +718,12 @@ describe('the blog, the analytics, the compliance and the DOME extension', () =>
             'https://superset.example.org'
         );
         expect(load({ BAE_LP_ANALYTICS_ENABLED: 'true' }).analytics.enabled).toBe(true);
+        expect(load({}).analytics.dashboards).toEqual([]);
+        const list = [{ label: 'Spend', dashboardId: 'spend', roles: ['all'] }];
+        expect(load({ BAE_LP_ANALYTICS_DASHBOARDS: JSON.stringify(list) }).analytics.dashboards).toEqual(list);
+        expect(load({ BAE_ANALYTICS__DASHBOARDS: JSON.stringify(list) }).analytics.dashboards).toEqual(list);
+        expect(() => load({ BAE_LP_ANALYTICS_DASHBOARDS: '[{"label":"x"}]' })).toThrow();
+        expect(() => load({ BAE_LP_ANALYTICS_DASHBOARDS: 'not json' })).toThrow();
         expect(load({}).blog.enabled).toBe(true);
         expect(load({ BAE_BLOG__ENABLED: 'false' }).blog.enabled).toBe(false);
     });

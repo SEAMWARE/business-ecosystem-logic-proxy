@@ -254,35 +254,9 @@ export class Offerings {
         if (!isRecord(stored)) {
             throw new BadGatewayError('The offering was created but its answer could not be read');
         }
-        await this.attachOrRetire(req, stored);
+        await this.charging.postCreateOffering(req, stored);
         this.logger.log({ offeringId: stored['id'] }, 'An offering was created');
         this.proxy.reply(res, created);
-    }
-
-    /** The charging backend is told the offering was made; if it cannot be, the offering is retired so that nobody can buy what it does not know. */
-    private async attachOrRetire(req: Request, stored: Json): Promise<void> {
-        try {
-            await this.charging.attachOffering(req, stored);
-        } catch (error) {
-            const id = String(stored['id']);
-            const reason = error instanceof Error ? error.message : 'unknown error';
-            const left = await this.retiredAgain(req, id);
-            throw new BadGatewayError(`The offering ${id} was created and the charging backend could not be told (${reason}); ${left}`);
-        }
-    }
-
-    private async retiredAgain(req: Request, id: string): Promise<string> {
-        try {
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'PATCH', body: JSON.stringify({ lifecycleStatus: 'Retired' }), ...AS_JSON, search: '' });
-            if (response.status < 400) {
-                this.logger.warn({ offeringId: id }, 'An offering was retired because the charging backend could not be told that it was created');
-                return 'it was retired';
-            }
-        } catch {
-            // The same as an answer that refuses it
-        }
-        this.logger.warn({ offeringId: id }, 'An offering could not be retired after the charging backend could not be told that it was created');
-        return 'it could not be retired and has to be retired by hand';
     }
 
     // ---- Update
@@ -316,6 +290,8 @@ export class Offerings {
             changes['category'] = await this.categoriesOf(req, changes['category'], partyId, await this.catalogCategoriesOf(req, current));
         }
         changes['@schemaLocation'] = this.config.catalog.offeringSchema;
+        // The charging backend checks what the offering would be once the change is made: what is sent replaces what it has, field by field
+        await this.charging.validateOfferingUpdate(req, { ...current, ...changes, id: current['id'] });
         const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), body: JSON.stringify(changes), ...AS_JSON, search: '' });
         if (response.status < 400) {
             await this.tell(req, response.body, id, 'changed');
@@ -338,15 +314,10 @@ export class Offerings {
         this.proxy.reply(res, response);
     }
 
-    /** The charging backend is told what the offering is now; the change was made, so when it cannot be told the client is told what is left. */
+    /** The charging backend is told what the offering is now; the change was made, so when it cannot be told it is only logged. */
     private async tell(req: Request, body: string, id: string, done: string): Promise<void> {
         const stored = parseJson(body);
-        try {
-            await this.charging.updateOffering(req, isRecord(stored) ? stored : { id });
-        } catch (error) {
-            const reason = error instanceof Error ? error.message : 'unknown error';
-            throw new BadGatewayError(`The offering ${id} was ${done} and the charging backend could not be told (${reason})`);
-        }
+        await this.charging.postUpdateOffering(req, isRecord(stored) ? stored : { id });
         this.logger.log({ offeringId: id }, `An offering was ${done}`);
     }
 

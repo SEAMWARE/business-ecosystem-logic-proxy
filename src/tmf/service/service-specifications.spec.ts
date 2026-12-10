@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenError } from '../../common/domain-error';
 import type { AppConfigService } from '../../config/app-config.service';
+import type { ChargingAssets } from '../charging-assets';
 import type { FileGuards } from '../../files/file-guards';
 import type { OwnedResources } from '../owned-resources';
 import type { SellerParties } from '../seller-parties';
@@ -15,12 +16,14 @@ type Checks = {
 
 const setup = () => {
     const checkServiceSpecFiles = vi.fn().mockResolvedValue(undefined);
+    const validateService = vi.fn().mockResolvedValue(undefined);
     const specifications = new ServiceSpecifications(
         {} as TmfProxy,
         {} as OwnedResources,
         {} as AppConfigService,
         {} as SellerParties,
-        { checkServiceSpecFiles } as unknown as FileGuards
+        { checkServiceSpecFiles } as unknown as FileGuards,
+        { validateService } as unknown as ChargingAssets
     ) as unknown as Checks;
     return { specifications, checkServiceSpecFiles, req: { user: { partyId: 'p-ana' } } as unknown as Request };
 };

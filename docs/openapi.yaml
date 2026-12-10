@@ -2299,13 +2299,49 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Blog entry not found
+  /analytics/dashboards:
+    get:
+      tags: [analytics]
+      operationId: listAnalyticsDashboards
+      summary: The dashboards of the analytics that the caller can see
+      description: |
+        For who is logged in, in the order they are configured. A dashboard is open to everybody (`all`) or to whoever has one of its roles. The portal shows one tab for each.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The dashboards, which can be none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [dashboardId, label]
+                  properties:
+                    dashboardId:
+                      type: string
+                    label:
+                      type: string
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The analytics are off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Analytics is disabled
   /analytics/guest-token:
     post:
       tags: [analytics]
       operationId: createAnalyticsGuestToken
       summary: The token to embed a dashboard of the analytics
       description: |
-        For who is logged in. The proxy asks Superset for a guest token with the access token of the caller, and answers it with the id of the dashboard. The dashboard depends on the tab and on the role: `businessInsights` is the Lear dashboard for an organisation administrator and the non-Lear one for anybody else; `usageMonitor` is only for administrators.
+        For who is logged in. The proxy asks Superset for a guest token with the access token of the caller, and answers it with the id of the dashboard. The dashboard has to be one of those of `GET /analytics/dashboards` for the caller.
       security:
         - bearerAuth: []
       parameters:
@@ -2316,11 +2352,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [tab]
+              required: [dashboardId]
               properties:
-                tab:
+                dashboardId:
                   type: string
-                  enum: [businessInsights, usageMonitor]
       responses:
         '200':
           description: The dashboard and the guest token.
@@ -2335,17 +2370,17 @@ paths:
                   token:
                     type: string
         '400':
-          description: The body is not JSON, or the tab is not one of the two.
+          description: The body is not JSON, or has no `dashboardId`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: A valid tab is required
+                error: A dashboardId is required
         '401':
           $ref: '#/components/responses/NotAuthenticated'
         '403':
-          description: The analytics are off, the caller is not an administrator and asked for the usage monitor, or has no access token.
+          description: The analytics are off, the caller has none of the roles of the dashboard, or has no access token.
           content:
             application/json:
               schema:
@@ -5811,6 +5846,185 @@ paths:
           $ref: '#/components/responses/UpstreamNotFound'
         '504':
           $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes:
+    get:
+      tags: [charging]
+      operationId: listAssetTypes
+      summary: The plugins
+      description: |
+        For a user who is logged in. The types of asset that the platform knows, which are the plugins that an administrator installed.
+        The answer is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              example: []
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes/installJob:
+    post:
+      tags: [charging]
+      operationId: installAssetType
+      summary: Install a plugin
+      description: |
+        For an administrator. The plugin is a file, sent as `multipart/form-data`, which goes on to the charging backend as it comes, up
+        to `http.uploadLimit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          $ref: '#/components/responses/NotAnAdministrator'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes/{pluginId}:
+    get:
+      tags: [charging]
+      operationId: getAssetType
+      summary: A plugin
+      description: For a user who is logged in. The answer is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: pluginId
+          in: path
+          required: true
+          description: The identifier of the plugin.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example: {}
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+    delete:
+      tags: [charging]
+      operationId: removeAssetType
+      summary: Remove a plugin
+      description: For an administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: pluginId
+          in: path
+          required: true
+          description: The identifier of the plugin.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          $ref: '#/components/responses/NotAnAdministrator'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assets/{assetId}:
+    get:
+      tags: [charging]
+      operationId: getAssetFile
+      summary: The file of an asset
+      description: For a user who is logged in. What the charging backend says about the file of the asset, which is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: assetId
+          in: path
+          required: true
+          description: The identifier of the asset.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
   /charging/api/assetManagement/assets/uploadJob:
     post:
       tags: [charging]
@@ -5819,7 +6033,8 @@ paths:
       description: |
         For a user who is logged in. The file travels in the body in base64, as `{ content: { name, data }, contentType, isPublic }`, which
         makes it the biggest body that the proxy takes (`http.bodyLimit`). The name, the type and the content are checked, and only those
-        fields and `isPublic` are sent on.
+        fields and `isPublic` are sent on. It can also be sent as `multipart/form-data`, with the file in `file` and the rest in `json`,
+        and then it goes on to the backend as it comes, up to `http.uploadLimit`.
       security:
         - bearerAuth: []
       parameters:
@@ -5828,6 +6043,10 @@ paths:
         required: true
         content:
           application/json:
+            schema:
+              type: object
+              additionalProperties: true
+          multipart/form-data:
             schema:
               type: object
               additionalProperties: true
@@ -8466,15 +8685,23 @@ components:
         analyticsEnabled:
           type: boolean
         analyticsDashboards:
-          type: object
-          required: [businessInsightsNonLear, businessInsightsLear, usageMonitor]
-          properties:
-            businessInsightsNonLear:
-              type: string
-            businessInsightsLear:
-              type: string
-            usageMonitor:
-              type: string
+          type: array
+          description: The dashboards to offer, in order. Without a list saved from the portal, the ones of `analytics.dashboards`.
+          items:
+            type: object
+            required: [label, dashboardId, roles]
+            properties:
+              label:
+                type: string
+              dashboardId:
+                type: string
+              roles:
+                type: array
+                minItems: 1
+                description: Who sees the dashboard. `all` is everybody; the others are the keys of `auth.roles`.
+                items:
+                  type: string
+                  enum: [all, seller, orgAdmin, admin]
         analyticsSuperset:
           type: object
           required: [guestTokenPath]

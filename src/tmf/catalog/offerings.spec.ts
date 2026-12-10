@@ -17,6 +17,7 @@ class Root {}
 
 const API = '/tmf-api/productCatalogManagement/v4';
 const CHARGING = '/charging/api/assetManagement/assets/offeringJob';
+const isCharging = (request: { path: string }) => request.path === CHARGING;
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const SELLER = { id: 'p-shop', role: 'Seller' };
 const BUYER = { id: 'p-ana', role: 'Buyer' };
@@ -260,7 +261,7 @@ describe('creating an offering', () => {
         expect(sent(validated)['action']).toBe('create');
         expect(made).toMatchObject({ method: 'POST', path: `${API}/productOffering` });
         expect(attached).toMatchObject({ path: CHARGING });
-        expect(sent(attached)).toMatchObject({ action: 'attach', offering: { id: 'o-new' } });
+        expect(sent(attached)).toMatchObject({ action: 'post-create', offering: { id: 'o-new' } });
         const body = sent(made);
         expect((body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)).toEqual(['p-shop:Seller']);
         expect(body['@schemaLocation']).toMatch(/^https:/);
@@ -290,14 +291,11 @@ describe('creating an offering', () => {
         expect(writes()).toEqual([]);
     });
 
-    it('retires the offering and says so when the charging backend cannot be told that it was made', async () => {
-        charging = (action) => (action === 'attach' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
+    it('is made all the same when the charging backend cannot be told that it was made', async () => {
+        charging = (action) => (action === 'post-create' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
         const response = await post(make());
-        expect(response.status).toBe(502);
-        expect(((await response.json()) as { error: string }).error).toContain('o-new');
-        const retired = writes().at(-1);
-        expect(retired).toMatchObject({ method: 'PATCH', path: `${API}/productOffering/o-new` });
-        expect(sent(retired)).toEqual({ lifecycleStatus: 'Retired' });
+        expect(response.status).toBe(201);
+        expect(writes().map((request) => (isCharging(request) ? sent(request)['action'] : request.method))).toEqual(['create', 'POST', 'post-create']);
     });
 
     it('makes nothing when the charging backend refuses it, and says why', async () => {
@@ -346,16 +344,17 @@ describe('the categories of an offering', () => {
     it('are kept with the one of the catalog when a change leaves it out', async () => {
         stored['productOffering']!['o-1'] = offering({ category: [{ id: 'c-open' }, { id: 'c-mine' }] });
         expect((await patch({ category: [{ id: 'c-system' }, { id: 'c-system' }] })).status).toBe(200);
-        expect((sent(writes()[0])['category'] as { id: string }[]).map((category) => category.id).toSorted()).toEqual(['c-mine', 'c-system']);
+        expect((sent(writes().find((request) => !isCharging(request)))['category'] as { id: string }[]).map((category) => category.id).toSorted()).toEqual(['c-mine', 'c-system']);
     });
 });
 
 describe('changing an offering', () => {
     it('is for its owner, and is told to the charging backend', async () => {
         expect((await patch({ description: 'New' })).status).toBe(200);
-        const [changed, told] = writes();
+        const [checked, changed, told] = writes();
+        expect(sent(checked)).toMatchObject({ action: 'update', offering: { id: 'o-1', description: 'New' } });
         expect(changed).toMatchObject({ method: 'PATCH', path: `${API}/productOffering/o-1` });
-        expect(sent(told)).toMatchObject({ action: 'update', offering: { id: 'o-1' } });
+        expect(sent(told)).toMatchObject({ action: 'post-update', offering: { id: 'o-1' } });
         expect((await patch({ description: 'New' }, LOGGED_IN)).status).toBe(403);
         expect((await patch({ description: 'New' }, AS_SELLER, 'o-missing')).status).toBe(404);
     });
@@ -376,11 +375,13 @@ describe('changing an offering', () => {
         expect((await patch({ lifecycleStatus: 'Launched' })).status).toBe(200);
     });
 
-    it('tells the client when the charging backend could not be told', async () => {
-        charging = () => ({ status: 500, body: '{}' });
-        const response = await patch({ description: 'New' });
-        expect(response.status).toBe(502);
-        expect(((await response.json()) as { error: string }).error).toContain('was changed');
+    it('is not changed when the charging backend refuses it, and is changed all the same when it cannot be told afterwards', async () => {
+        charging = () => ({ status: 422, body: JSON.stringify({ error: 'Not for sale' }) });
+        const refused = await patch({ description: 'New' });
+        expect(refused.status).toBe(422);
+        expect(writes().filter((request) => !isCharging(request))).toEqual([]);
+        charging = (action) => (action === 'post-update' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
+        expect((await patch({ description: 'New' })).status).toBe(200);
     });
 });
 
@@ -407,7 +408,7 @@ describe('retiring an offering', () => {
         expect((await send('DELETE', '/catalog/productOffering/o-1', AS_SELLER)).status).toBe(200);
         const [retired, told] = writes();
         expect(sent(retired)).toEqual({ lifecycleStatus: 'Retired' });
-        expect(sent(told)).toMatchObject({ action: 'update' });
+        expect(sent(told)).toMatchObject({ action: 'post-update' });
     });
 
     it('is refused for who does not own it, and when it is retired already', async () => {

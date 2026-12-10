@@ -23,6 +23,14 @@ describe('paginate', () => {
         expect(second.token).toBeUndefined();
     });
 
+    it('gives a token to a full page even when the upstream ran out, so the next request goes on after what was read', async () => {
+        const upstream = ITEMS.slice(0, 5);
+        const page = await paginate({ limit: 3, offset: 0, fingerprint: 'q', fetchPage: source(upstream), predicate: even, maxScanned: 10_000 });
+
+        expect(page.items).toEqual([{ n: 0 }, { n: 2 }, { n: 4 }]);
+        expect(decodeToken(page.token as string)).toEqual({ offset: 5, fingerprint: 'q' });
+    });
+
     it('starts at the offset when there is no token', async () => {
         const page = await paginate({ limit: 5, offset: 4, fingerprint: 'q', fetchPage: source(ITEMS), predicate: even, maxScanned: 10_000 });
 

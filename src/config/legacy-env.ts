@@ -14,6 +14,14 @@ interface LegacyRule {
     build: (env: NodeJS.ProcessEnv) => Built;
 }
 
+const parseJsonOrText = (value: string): unknown => {
+    try {
+        return JSON.parse(value) as unknown;
+    } catch {
+        return value;
+    }
+};
+
 const present = (value: string | undefined): value is string => value !== undefined && value !== '';
 
 // Same defaults and rules as config.js and server.js: credentials only when there is both a user and a password
@@ -111,9 +119,6 @@ const VALUES: [string, string][] = [
     ['auth.roles.certifier', 'BAE_LP_OAUTH2_ORG_CERTIFIER_ROLE'],
     ['analytics.url', 'BAE_LP_ANALYTICS_URL'],
     ['analytics.guestTokenPath', 'BAE_LP_ANALYTICS_SUPERSET_GUEST_TOKEN_PATH'],
-    ['analytics.dashboards.businessInsightsNonLear', 'BAE_LP_ANALYTICS_DASHBOARD_BUSINESS_INSIGHTS_NON_LEAR'],
-    ['analytics.dashboards.businessInsightsLear', 'BAE_LP_ANALYTICS_DASHBOARD_BUSINESS_INSIGHTS_LEAR'],
-    ['analytics.dashboards.usageMonitor', 'BAE_LP_ANALYTICS_DASHBOARD_USAGE_MONITOR'],
     ['auth.vc.clientId', 'BAE_LP_SIOP_CLIENT_ID'],
     ['auth.vc.privateKey', 'BAE_LP_SIOP_PRIVATE_KEY'],
     ['auth.vc.privateKeyFile', 'BAE_LP_SIOP_PRIVATE_KEY_PEM'],
@@ -219,6 +224,16 @@ const commaListRules: LegacyRule[] = COMMA_LISTS.map(([key, variable]) => ({
                       .filter((entry) => entry !== '')
               )
             : undefined
+}));
+
+// A variable that holds JSON, which is the value of its key as it is: the dashboards of the analytics are a list of objects. What is
+// not JSON stays text, and the validation of the configuration says that it is not a list
+const JSON_VALUES: [string, string][] = [['analytics.dashboards', 'BAE_LP_ANALYTICS_DASHBOARDS']];
+const JSON_KEYS = new Set(JSON_VALUES.map(([key]) => key));
+const jsonRules: LegacyRule[] = JSON_VALUES.map(([key, variable]) => ({
+    key,
+    variables: [variable],
+    build: (env) => (present(env[variable]) ? env[variable] : undefined)
 }));
 
 const portalExtraRules: LegacyRule[] = [
@@ -341,7 +356,8 @@ const RULES: LegacyRule[] = [
     ...portalExtraRules,
     contactUsRule,
     billingEngineRule,
-    ...endpointRules
+    ...endpointRules,
+    ...jsonRules
 ];
 
 /** BAE_APP__SHUTDOWN_TIMEOUT_MS for app.shutdownTimeoutMs */
@@ -361,7 +377,7 @@ export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject
             continue;
         }
         if (typeof built === 'string') {
-            setPath(values, rule.key.split('.'), LIST_KEYS.has(rule.key) ? (JSON.parse(built) as string[]) : built);
+            setPath(values, rule.key.split('.'), LIST_KEYS.has(rule.key) ? (JSON.parse(built) as string[]) : JSON_KEYS.has(rule.key) ? parseJsonOrText(built) : built);
         } else {
             for (const [name, value] of Object.entries(built)) {
                 setPath(values, [...rule.key.split('.'), name], value);

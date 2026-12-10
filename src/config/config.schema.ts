@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseSize } from '../common/size';
+import { DASHBOARD_ID, DASHBOARD_ROLES } from '../analytics/analytics-config';
 
 // Environment variables always arrive as strings, and z.coerce.boolean() reads "false" as true
 const booleanLike = z
@@ -323,11 +324,19 @@ export const ConfigSchema = z
             // Where Superset is; empty while there is none
             url: z.union([z.literal(''), z.url()]),
             guestTokenPath: z.string().min(1),
-            dashboards: z.object({
-                businessInsightsNonLear: z.string(),
-                businessInsightsLear: z.string(),
-                usageMonitor: z.string()
-            }),
+            // The dashboards to offer, in order: each is open to everybody or to whoever has one of its roles (named by the key they have
+            // in `auth.roles`). With a list saved from the portal this one is not used
+            dashboards: z
+                .array(
+                    z.object({
+                        label: z.string().trim().min(1),
+                        dashboardId: z.string().trim().regex(DASHBOARD_ID, 'has characters that an id of a dashboard does not have'),
+                        roles: z.array(z.enum(DASHBOARD_ROLES)).min(1)
+                    })
+                )
+                .refine((list) => new Set(list.map((dashboard) => dashboard.dashboardId)).size === list.length, {
+                    message: 'a dashboardId is repeated'
+                }),
             // Longest time to wait for Superset
             timeoutMs: z.coerce.number().int().positive()
         }),

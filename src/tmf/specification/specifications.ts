@@ -123,6 +123,16 @@ export class Specifications {
         return { changes };
     }
 
+    /** Once a change has been made: what has to be told elsewhere. If it throws, the change stays, and it is for the step to deal with it. */
+    protected afterUpdate(_req: Request, _updated: Record<string, unknown>): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /** What the specification would be once the changes are made: what it has, with what is sent in place of it (a list is replaced whole), and its own id. */
+    protected proposed(current: Record<string, unknown>, changes: Record<string, unknown>): Record<string, unknown> {
+        return { ...current, ...changes, id: current['id'] };
+    }
+
     /** Before a specification is retired: it may give what undoes what it made if the retirement fails. */
     protected beforeRetire(_req: Request, _current: Record<string, unknown>): Promise<Undo | undefined> {
         return Promise.resolve(undefined);
@@ -220,6 +230,8 @@ export class Specifications {
             `The ${this.api.noun.toLowerCase()} could not be updated`
         );
         if (response.status < 400) {
+            const updated = parseJson(response.body);
+            await this.afterUpdate(req, isRecord(updated) ? updated : { ...this.proposed(current, sent), id });
             await after?.(req);
         }
         this.proxy.reply(res, response);
