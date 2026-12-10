@@ -1,21 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { BadGatewayError, DomainError, ForbiddenError } from '../common/domain-error';
+import { BadGatewayError, DomainError, ForbiddenError, NotFoundError } from '../common/domain-error';
 import { AppConfigService } from '../config/app-config.service';
 import type { UpstreamUser } from '../tmf/upstream-headers';
-import { guestTokenPath, supersetUrl } from './analytics-config';
+import { guestTokenPath, supersetUrl, type AnalyticsDashboard } from './analytics-config';
 import { AnalyticsSettings } from './analytics-settings';
 import { outboundFetch } from '../http-client/outbound-fetch';
 import { hasRole } from '../auth/access/roles';
 
-export const TABS = ['businessInsights', 'usageMonitor'] as const;
-export type Tab = (typeof TABS)[number];
-
-const nonEmpty = (value: unknown): string | undefined =>
-    typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
-
 /**
- * The token with which the portal embeds a dashboard of Superset. Superset is asked with the access token of the user, which is the
- * one that says who they are there; the dashboard depends on the tab and on the role of the user in the platform.
+ * The dashboards of Superset that the portal embeds, and the token with which it does. Superset is asked with the access token of the
+ * user, which is the one that says who they are there; which dashboards a user may see depends on their roles in the platform.
  */
 @Injectable()
 export class GuestTokens {
@@ -26,25 +20,28 @@ export class GuestTokens {
         private readonly config: AppConfigService
     ) {}
 
-    async create(user: UpstreamUser, tab: Tab): Promise<{ dashboardId: string, token: string }> {
+    /** The dashboards the user can see, in the order they are configured. */
+    async dashboardsFor(user: UpstreamUser): Promise<{ dashboardId: string, label: string }[]> {
         const current = await this.settings.current();
         if (!current.analyticsEnabled) {
             throw new ForbiddenError('Analytics is disabled');
         }
-        const { admin, orgAdmin } = this.config.auth.roles;
-        const has = (role: string): boolean => hasRole(user.roles, role);
-        if (tab === 'usageMonitor' && !has(admin)) {
-            throw new ForbiddenError('You are not authorized to access Usage Monitor');
+        return current.analyticsDashboards
+            .filter((dashboard) => this.canAccess(user, dashboard))
+            .map(({ dashboardId, label }) => ({ dashboardId, label }));
+    }
+
+    async create(user: UpstreamUser, dashboardId: string): Promise<{ dashboardId: string, token: string }> {
+        const current = await this.settings.current();
+        if (!current.analyticsEnabled) {
+            throw new ForbiddenError('Analytics is disabled');
         }
-        const key =
-            tab === 'usageMonitor'
-                ? 'usageMonitor'
-                : has(orgAdmin)
-                  ? 'businessInsightsLear'
-                  : 'businessInsightsNonLear';
-        const dashboardId = nonEmpty(current.analyticsDashboards[key]);
-        if (dashboardId === undefined) {
-            throw new DomainError('Analytics dashboard is not configured', 500);
+        const dashboard = current.analyticsDashboards.find((entry) => entry.dashboardId === dashboardId);
+        if (dashboard === undefined) {
+            throw new NotFoundError('Analytics dashboard not found');
+        }
+        if (!this.canAccess(user, dashboard)) {
+            throw new ForbiddenError('You are not authorized to access this dashboard');
         }
         const base = supersetUrl(current.analytics);
         const path = guestTokenPath(current.analyticsSuperset.guestTokenPath);
@@ -55,6 +52,18 @@ export class GuestTokens {
             throw new ForbiddenError('You need an access token to see the analytics');
         }
         return { dashboardId, token: await this.ask(`${base}${path}`, dashboardId, user.accessToken) };
+    }
+
+    /** Open to everybody, or to whoever has any of its roles; a key of role is resolved to the name the role has in this platform. */
+    private canAccess(user: UpstreamUser, dashboard: AnalyticsDashboard): boolean {
+        const { roles } = this.config.auth;
+        return dashboard.roles.some((key) => {
+            if (key === 'all') {
+                return true;
+            }
+            const name = roles[key];
+            return name !== '' && hasRole(user.roles, name);
+        });
     }
 
     private async ask(url: string, dashboardId: string, accessToken: string): Promise<string> {

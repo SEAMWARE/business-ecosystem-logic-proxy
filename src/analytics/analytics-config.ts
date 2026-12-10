@@ -1,4 +1,4 @@
-/** What the portal reads and an administrator saves of the analytics; the shape is the one of v11. */
+/** What the portal reads and an administrator saves of the analytics; the shape is the one of v11, but for the dashboards. */
 export interface AnalyticsConfig {
     /** Where Superset is. */
     analytics: string;
@@ -7,16 +7,28 @@ export interface AnalyticsConfig {
     analyticsSuperset: { guestTokenPath: string };
 }
 
-export interface AnalyticsDashboards {
-    businessInsightsNonLear: string;
-    businessInsightsLear: string;
-    usageMonitor: string;
+/** What a dashboard is open to: everybody, or whoever has one of these roles of the platform (named by the key, not by the name they have there). */
+export const DASHBOARD_ROLES = ['all', 'seller', 'orgAdmin', 'admin'] as const;
+export type DashboardRole = (typeof DASHBOARD_ROLES)[number];
+
+/** A dashboard of Superset that the portal offers, in the place the list gives it. */
+export interface AnalyticsDashboard {
+    label: string;
+    dashboardId: string;
+    roles: DashboardRole[];
 }
 
-export const DASHBOARD_KEYS = ['businessInsightsNonLear', 'businessInsightsLear', 'usageMonitor'] as const;
+export type AnalyticsDashboards = AnalyticsDashboard[];
+
+// The three fixed dashboards that v11 and the first v12 kept, as entries of the list that replaces them
+const LEGACY_DASHBOARDS: { key: string; label: string; roles: DashboardRole[] }[] = [
+    { key: 'businessInsightsNonLear', label: 'Traffic Analysis', roles: ['seller'] },
+    { key: 'businessInsightsLear', label: 'Financial Analysis', roles: ['orgAdmin'] },
+    { key: 'usageMonitor', label: 'Usage Monitor', roles: ['admin'] }
+];
 
 // What an id of a dashboard of Superset is made of (a UUID, or a number): it goes in the body of a request and in no address
-const DASHBOARD_ID = /^[A-Za-z0-9._:-]{1,200}$/;
+export const DASHBOARD_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 
 type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json =>
@@ -76,8 +88,89 @@ export const guestTokenPath = (value: unknown): string | undefined => {
         : candidate;
 };
 
+const isLegacyDashboards = (value: unknown): value is Record<string, unknown> => isRecord(value);
+
+const convertLegacyDashboards = (legacy: Record<string, unknown>): AnalyticsDashboards => {
+    const dashboards: AnalyticsDashboards = [];
+    for (const slot of LEGACY_DASHBOARDS) {
+        const dashboardId = text(legacy[slot.key]);
+        if (dashboardId === undefined) {
+            continue;
+        }
+        // The same dashboard may have been given to several slots: it is then one entry, open to all their roles
+        const existing = dashboards.find((dashboard) => dashboard.dashboardId === dashboardId);
+        if (existing === undefined) {
+            dashboards.push({ label: slot.label, dashboardId, roles: [...slot.roles] });
+        } else {
+            existing.roles.push(...slot.roles.filter((role) => !existing.roles.includes(role)));
+        }
+    }
+    return dashboards;
+};
+
+/**
+ * The list of dashboards, checked: the value, or everything that is wrong with it. With `allowLegacy` the three fixed slots of the
+ * previous shape are also accepted and converted, so that what was saved before the list existed still loads.
+ */
+export const parseDashboards = (
+    value: unknown,
+    options: { allowLegacy?: boolean } = {}
+): { value: AnalyticsDashboards } | { errors: string[] } => {
+    if (options.allowLegacy === true && isLegacyDashboards(value)) {
+        return { value: convertLegacyDashboards(value) };
+    }
+    if (!Array.isArray(value)) {
+        return { errors: ['analyticsDashboards must be a list'] };
+    }
+    const errors: string[] = [];
+    const dashboards: AnalyticsDashboards = [];
+    const seen = new Set<string>();
+    value.forEach((entry: unknown, index) => {
+        const at = `analyticsDashboards[${index}]`;
+        if (!isRecord(entry)) {
+            errors.push(`${at} must be an object`);
+            return;
+        }
+        const label = text(entry['label']);
+        if (label === undefined) {
+            errors.push(`${at}.label is required and must be non-empty`);
+        }
+        const dashboardId = text(entry['dashboardId']);
+        if (dashboardId === undefined) {
+            errors.push(`${at}.dashboardId is required and must be non-empty`);
+        } else if (!DASHBOARD_ID.test(dashboardId)) {
+            errors.push(`${at}.dashboardId has characters that an id of a dashboard does not have`);
+        } else if (seen.has(dashboardId)) {
+            errors.push(`${at}.dashboardId is duplicated`);
+        } else {
+            seen.add(dashboardId);
+        }
+        const roles: DashboardRole[] = [];
+        if (!Array.isArray(entry['roles']) || entry['roles'].length === 0) {
+            errors.push(`${at}.roles must be a non-empty list`);
+        } else {
+            for (const role of entry['roles'] as unknown[]) {
+                const known = DASHBOARD_ROLES.find((candidate) => candidate === role);
+                if (known === undefined) {
+                    errors.push(`${at}.roles contains an unknown role: ${String(role)}`);
+                } else if (!roles.includes(known)) {
+                    roles.push(known);
+                }
+            }
+        }
+        if (label !== undefined && dashboardId !== undefined) {
+            // 'all' already includes every other role
+            dashboards.push({ label, dashboardId, roles: roles.includes('all') ? ['all'] : roles });
+        }
+    });
+    return errors.length > 0 ? { errors } : { value: dashboards };
+};
+
 /** What an administrator sends, checked: the value, or everything that is wrong with it. */
-export const parseAnalyticsConfig = (body: unknown): { value: AnalyticsConfig } | { errors: string[] } => {
+export const parseAnalyticsConfig = (
+    body: unknown,
+    options: { allowLegacy?: boolean } = {}
+): { value: AnalyticsConfig } | { errors: string[] } => {
     const errors: string[] = [];
     if (!isRecord(body)) {
         return { errors: ['the body must be an object'] };
@@ -91,21 +184,9 @@ export const parseAnalyticsConfig = (body: unknown): { value: AnalyticsConfig } 
         errors.push('analyticsEnabled is required and must be a boolean');
     }
 
-    const dashboards: Partial<AnalyticsDashboards> = {};
-    const givenDashboards = body['analyticsDashboards'];
-    if (!isRecord(givenDashboards)) {
-        errors.push('analyticsDashboards must be an object');
-    } else {
-        for (const key of DASHBOARD_KEYS) {
-            const id = text(givenDashboards[key]);
-            if (id === undefined) {
-                errors.push(`analyticsDashboards.${key} is required and must be non-empty`);
-            } else if (!DASHBOARD_ID.test(id)) {
-                errors.push(`analyticsDashboards.${key} has characters that an id of a dashboard does not have`);
-            } else {
-                dashboards[key] = id;
-            }
-        }
+    const dashboards = parseDashboards(body['analyticsDashboards'], options);
+    if ('errors' in dashboards) {
+        errors.push(...dashboards.errors);
     }
 
     const superset = body['analyticsSuperset'];
@@ -121,14 +202,14 @@ export const parseAnalyticsConfig = (body: unknown): { value: AnalyticsConfig } 
         }
     }
 
-    if (errors.length > 0 || analytics === undefined || path === undefined) {
+    if (errors.length > 0 || analytics === undefined || path === undefined || !('value' in dashboards)) {
         return { errors };
     }
     return {
         value: {
             analytics,
             analyticsEnabled: body['analyticsEnabled'] as boolean,
-            analyticsDashboards: dashboards as AnalyticsDashboards,
+            analyticsDashboards: dashboards.value,
             analyticsSuperset: { guestTokenPath: path }
         }
     };

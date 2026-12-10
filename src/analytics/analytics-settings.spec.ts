@@ -4,6 +4,7 @@ import {
     ConfigDocumentRepository,
     type ConfigDocument
 } from '../persistence/config-store/config-document.repository';
+import type { AnalyticsConfig } from './analytics-config';
 import { AnalyticsSettings } from './analytics-settings';
 
 class Documents extends ConfigDocumentRepository {
@@ -28,15 +29,15 @@ const config = {
         enabled: true,
         url: 'https://configured.example.org',
         guestTokenPath: '/api/v1/dome/guest_token/',
-        dashboards: { businessInsightsNonLear: 'n', businessInsightsLear: 'l', usageMonitor: 'u' },
+        dashboards: [{ label: 'Spend', dashboardId: 'n', roles: ['all'] }],
         timeoutMs: 1000
     }
 } as unknown as AppConfigService;
 
-const saved = {
+const saved: AnalyticsConfig = {
     analytics: 'https://saved.example.org',
     analyticsEnabled: false,
-    analyticsDashboards: { businessInsightsNonLear: 'n2', businessInsightsLear: 'l2', usageMonitor: 'u2' },
+    analyticsDashboards: [{ label: 'Saved', dashboardId: 'n2', roles: ['admin'] }],
     analyticsSuperset: { guestTokenPath: '/other/' }
 };
 
@@ -46,7 +47,7 @@ describe('AnalyticsSettings', () => {
         expect(await settings.current()).toEqual({
             analytics: 'https://configured.example.org',
             analyticsEnabled: true,
-            analyticsDashboards: { businessInsightsNonLear: 'n', businessInsightsLear: 'l', usageMonitor: 'u' },
+            analyticsDashboards: [{ label: 'Spend', dashboardId: 'n', roles: ['all'] }],
             analyticsSuperset: { guestTokenPath: '/api/v1/dome/guest_token/' }
         });
         expect(await settings.forPortal()).toEqual({
@@ -62,6 +63,21 @@ describe('AnalyticsSettings', () => {
 
         const other = new AnalyticsSettings(documents, config);
         expect(await other.current()).toEqual(saved);
+    });
+
+    it('still loads what was saved with the three fixed dashboards, as a list with the roles they were for', async () => {
+        const documents = new Documents();
+        documents.stored.set('analytics', {
+            id: 'analytics',
+            analytics: {
+                ...saved,
+                analyticsDashboards: { businessInsightsNonLear: 'n', businessInsightsLear: 'l', usageMonitor: 'l' }
+            }
+        });
+        expect((await new AnalyticsSettings(documents, config).current()).analyticsDashboards).toEqual([
+            { label: 'Traffic Analysis', dashboardId: 'n', roles: ['seller'] },
+            { label: 'Financial Analysis', dashboardId: 'l', roles: ['orgAdmin', 'admin'] }
+        ]);
     });
 
     it('reads the database at most every few seconds', async () => {

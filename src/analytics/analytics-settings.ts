@@ -48,7 +48,7 @@ export class AnalyticsSettings {
         return {
             analytics: url,
             analyticsEnabled: enabled,
-            analyticsDashboards: { ...dashboards },
+            analyticsDashboards: dashboards.map((dashboard) => ({ ...dashboard, roles: [...dashboard.roles] })),
             analyticsSuperset: { guestTokenPath }
         };
     }
@@ -59,7 +59,8 @@ export class AnalyticsSettings {
             if (stored === undefined || stored === null) {
                 return undefined;
             }
-            const parsed = parseAnalyticsConfig(stored);
+            // What was saved before the dashboards were a list still has the three fixed slots
+            const parsed = parseAnalyticsConfig(stored, { allowLegacy: true });
             if ('errors' in parsed) {
                 this.logger.warn(
                     `The analytics settings that are saved are not valid: ${parsed.errors.length} problems`

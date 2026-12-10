@@ -101,10 +101,8 @@ analytics:
   enabled: true
   url: ''
   guestTokenPath: /api/v1/dome/guest_token/
-  dashboards:
-    businessInsightsNonLear: ''
-    businessInsightsLear: ''
-    usageMonitor: ''
+  # A list of { label, dashboardId, roles }: roles are any of all, seller, orgAdmin and admin
+  dashboards: []
   timeoutMs: 10000
 
 compliance:

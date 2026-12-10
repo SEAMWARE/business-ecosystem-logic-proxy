@@ -34,70 +34,79 @@ beforeEach(() => {
     current = {
         analytics: `http://127.0.0.1:${superset.port}`,
         analyticsEnabled: true,
-        analyticsDashboards: {
-            businessInsightsNonLear: 'dash-non',
-            businessInsightsLear: 'dash-lear',
-            usageMonitor: 'dash-usage'
-        },
+        analyticsDashboards: [
+            { label: 'Spend Analysis', dashboardId: 'dash-all', roles: ['all'] },
+            { label: 'Traffic Analysis', dashboardId: 'dash-seller', roles: ['seller'] },
+            { label: 'Financial Analysis', dashboardId: 'dash-org', roles: ['orgAdmin'] },
+            { label: 'Usage Monitor', dashboardId: 'dash-usage', roles: ['admin', 'orgAdmin'] }
+        ],
         analyticsSuperset: { guestTokenPath: '/api/v1/dome/guest_token/' }
     };
     tokens = new GuestTokens({ current: () => Promise.resolve(current) } as unknown as AnalyticsSettings, configFor());
 });
 
-describe('GuestTokens: which dashboard', () => {
-    it('gives a user the non-Lear business dashboard, an organisation administrator the Lear one, and an administrator the usage monitor', async () => {
-        expect((await tokens.create(user(['Buyer']), 'businessInsights')).dashboardId).toBe('dash-non');
-        expect((await tokens.create(user(['orgAdmin']), 'businessInsights')).dashboardId).toBe('dash-lear');
-        expect((await tokens.create(user(['ADMIN']), 'usageMonitor')).dashboardId).toBe('dash-usage');
+describe('GuestTokens: which dashboards', () => {
+    it('lists the ones open to all or to a role of the user, in the order they are configured, and resolves the roles by their name here', async () => {
+        const ids = async (...roles: string[]) =>
+            (await tokens.dashboardsFor(user(roles))).map((dashboard) => dashboard.dashboardId);
+
+        expect(await ids('Buyer')).toEqual(['dash-all']);
+        expect(await ids('Seller')).toEqual(['dash-all', 'dash-seller']);
+        expect(await ids('orgAdmin')).toEqual(['dash-all', 'dash-org', 'dash-usage']);
+        expect(await ids('ADMIN')).toEqual(['dash-all', 'dash-usage']);
+        expect(await tokens.dashboardsFor(user(['Buyer']))).toEqual([{ dashboardId: 'dash-all', label: 'Spend Analysis' }]);
     });
 
-    it('refuses the usage monitor to whoever is not an administrator, without asking Superset', async () => {
-        await expect(tokens.create(user(['orgAdmin']), 'usageMonitor')).rejects.toBeInstanceOf(ForbiddenError);
+    it('gives the token of any dashboard the user can see', async () => {
+        expect((await tokens.create(user(['Buyer']), 'dash-all')).dashboardId).toBe('dash-all');
+        expect((await tokens.create(user(['orgAdmin']), 'dash-org')).dashboardId).toBe('dash-org');
+        expect((await tokens.create(user(['ADMIN']), 'dash-usage')).dashboardId).toBe('dash-usage');
+    });
+
+    it('refuses a dashboard the user has no role for, or that does not exist, without asking Superset', async () => {
+        await expect(tokens.create(user(['Buyer']), 'dash-usage')).rejects.toBeInstanceOf(ForbiddenError);
+        await expect(tokens.create(user(['Seller']), 'dash-org')).rejects.toBeInstanceOf(ForbiddenError);
+        await expect(tokens.create(user(['ADMIN']), 'nope')).rejects.toMatchObject({
+            status: 404,
+            message: 'Analytics dashboard not found'
+        });
         expect(superset.seen).toBeUndefined();
+    });
+
+    it('lists none while the analytics are off', async () => {
+        current = { ...current, analyticsEnabled: false };
+        await expect(tokens.dashboardsFor(user(['Buyer']))).rejects.toMatchObject({ status: 403 });
     });
 });
 
 describe('GuestTokens: what is asked of Superset', () => {
     it('asks with the token of the user and the dashboard, and gives back the guest token', async () => {
-        const created = await tokens.create(user(['Buyer']), 'businessInsights');
+        const created = await tokens.create(user(['Buyer']), 'dash-all');
 
-        expect(created).toEqual({ dashboardId: 'dash-non', token: 'guest-123' });
+        expect(created).toEqual({ dashboardId: 'dash-all', token: 'guest-123' });
         expect(superset.seen?.method).toBe('POST');
         expect(superset.seen?.url).toBe('/api/v1/dome/guest_token/');
         expect(superset.seen?.headers['authorization']).toBe('Bearer tok-ana');
-        expect(JSON.parse(superset.seen?.body ?? '')).toEqual({ dashboard: 'dash-non' });
+        expect(JSON.parse(superset.seen?.body ?? '')).toEqual({ dashboard: 'dash-all' });
     });
 
-    it('answers 403 when the analytics are off, and 500 when they are not configured', async () => {
+    it('answers 403 when the analytics are off, and 500 when Superset is not configured', async () => {
         current = { ...current, analyticsEnabled: false };
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toMatchObject({
+        await expect(tokens.create(user(['Buyer']), 'dash-all')).rejects.toMatchObject({
             status: 403,
             message: 'Analytics is disabled'
         });
 
-        current = {
-            ...current,
-            analyticsEnabled: true,
-            analyticsDashboards: { ...current.analyticsDashboards, businessInsightsNonLear: '' }
-        };
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toMatchObject({
-            status: 500,
-            message: 'Analytics dashboard is not configured'
-        });
-
-        current = {
-            ...current,
-            analyticsDashboards: { ...current.analyticsDashboards, businessInsightsNonLear: 'x' },
-            analytics: ''
-        };
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toMatchObject({
+        current = { ...current, analyticsEnabled: true };
+        current = { ...current, analytics: '' };
+        await expect(tokens.create(user(['Buyer']), 'dash-all')).rejects.toMatchObject({
             status: 500,
             message: 'Analytics service is not configured'
         });
     });
 
     it('does not ask Superset for a user who has no access token', async () => {
-        await expect(tokens.create(user(['Buyer'], undefined), 'businessInsights')).rejects.toBeInstanceOf(
+        await expect(tokens.create(user(['Buyer'], undefined), 'dash-all')).rejects.toBeInstanceOf(
             ForbiddenError
         );
         expect(superset.seen).toBeUndefined();
@@ -110,7 +119,7 @@ describe('GuestTokens: when Superset fails', () => {
             superset.json(res, 500, JSON.stringify({ message: 'internal detail with token tok-ana' }))
         );
         const failure = await tokens
-            .create(user(['Buyer']), 'businessInsights')
+            .create(user(['Buyer']), 'dash-all')
             .catch((error: unknown) => error as Error);
         expect(failure).toBeInstanceOf(BadGatewayError);
         expect((failure as Error).message).not.toContain('internal detail');
@@ -118,10 +127,10 @@ describe('GuestTokens: when Superset fails', () => {
 
     it('tells a 502 when it answers without a token, and when it cannot be reached', async () => {
         superset.answer((res) => superset.json(res, 200, '{}'));
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toBeInstanceOf(BadGatewayError);
+        await expect(tokens.create(user(['Buyer']), 'dash-all')).rejects.toBeInstanceOf(BadGatewayError);
 
         current = { ...current, analytics: 'http://127.0.0.1:1' };
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toBeInstanceOf(BadGatewayError);
+        await expect(tokens.create(user(['Buyer']), 'dash-all')).rejects.toBeInstanceOf(BadGatewayError);
     });
 
     it('does not follow a redirect with the token of the user', async () => {
@@ -129,7 +138,7 @@ describe('GuestTokens: when Superset fails', () => {
             res.writeHead(302, { location: 'https://evil.example.org/steal' });
             res.end();
         });
-        await expect(tokens.create(user(['Buyer']), 'businessInsights')).rejects.toBeInstanceOf(BadGatewayError);
+        await expect(tokens.create(user(['Buyer']), 'dash-all')).rejects.toBeInstanceOf(BadGatewayError);
     });
 
     it('tells a 504 when Superset does not answer in time', async () => {
@@ -139,7 +148,7 @@ describe('GuestTokens: when Superset fails', () => {
         );
         superset.answer(() => undefined);
         const failure = await quick
-            .create(user(['Buyer']), 'businessInsights')
+            .create(user(['Buyer']), 'dash-all')
             .catch((error: unknown) => error as DomainError);
         expect(failure).toMatchObject({ status: 504 });
     });
