@@ -84,5 +84,6 @@ export const paginate = async (options: FilteredPagination): Promise<FilteredPag
             exhausted = true;
         }
     }
-    return exhausted ? { items } : { items, token: encodeToken(offset, options.fingerprint) };
+    // A full page has a token even when the upstream ran out: the next request has to go on after what was read, not from the offset of the client
+    return exhausted && items.length < options.limit ? { items } : { items, token: encodeToken(offset, options.fingerprint) };
 };
