@@ -70,6 +70,8 @@ export class TmfProxy {
                         policy: this.config.auth
                     }),
                     ...target.headers,
+                    // A stream has no length of its own, so it would go chunked, and Django reads no body without a Content-Length
+                    ...(target.upload === true && /^\d+$/.test(req.headers['content-length'] ?? '') ? { 'content-length': req.headers['content-length'] as string } : {}),
                     ...(target.contentType === undefined ? {} : { 'content-type': target.contentType })
                 }
             });

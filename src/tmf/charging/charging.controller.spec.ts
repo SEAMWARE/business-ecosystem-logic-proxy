@@ -282,6 +282,9 @@ describe('the plugins', () => {
         expect(res.status).toBe(200);
         expect(upstream.seen).toMatchObject({ method: 'POST', url: `${TYPES}/installJob` });
         expect(upstream.seen?.body).toContain('zip bytes');
+        // With no length the upload goes chunked, and Django, which reads no body without one, finds no file in it
+        expect(upstream.seen?.headers['content-length']).toBe(String(upstream.seen?.bytes.length));
+        expect(upstream.seen?.headers['transfer-encoding']).toBeUndefined();
         upstream.reset();
         upstream.answer((answer) => upstream.json(answer, 200, '{}'));
         expect((await fetch(`${url}${TYPES}/installJob`, { method: 'POST', headers: LOGGED_IN, body: data })).status).toBe(403);
