@@ -978,6 +978,8 @@ describe('responses against docs/openapi.yaml', () => {
         const confirm = `${base}/orderManagement/orders/confirm`;
         const config = `${base}/orderManagement/notify/config`;
         const upload = `${base}/assetManagement/assets/uploadJob`;
+        const types = `${base}/assetManagement/assetTypes`;
+        const assets = `${base}/assetManagement/assets`;
         const media = '/charging/media/assets/{orgId}/{img}';
         const mediaUrl = '/charging/media/assets/org-1/logo.png';
         const administrator = { ...json, ...AS_ADMIN };
@@ -1019,6 +1021,25 @@ describe('responses against docs/openapi.yaml', () => {
                 '{"content":{"name":"../a.png","data":"QQ=="},"contentType":"image/png"}',
                 '{}'
             ),
+            ...proxied(types, types, '[]'),
+            ...proxied(`${types}/installJob`, `${types}/installJob`, '{"ok":true}', {
+                method: 'post',
+                headers: { 'content-type': UPLOAD_TYPE, ...AS_ADMIN },
+                body: UPLOAD,
+                tooLarge: UPLOAD + 'x'.repeat(2000)
+            }),
+            {
+                method: 'post',
+                path: `${types}/installJob`,
+                status: '403',
+                url: `${types}/installJob`,
+                headers: { 'content-type': UPLOAD_TYPE, ...LOGGED_IN },
+                body: UPLOAD,
+                arrange: () => undefined
+            },
+            ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{"ok":true}', { method: 'delete', headers: AS_ADMIN }),
+            refused('delete', `${types}/{pluginId}`, '403', `${types}/plugin-1`, undefined, '{}'),
+            ...proxied(`${assets}/{assetId}`, `${assets}/asset-1`, '{"ok":true}'),
             ...withoutLogin(proxied(media, mediaUrl, '', { page: { contentType: 'image/png', body: 'png' } })),
             {
                 method: 'get',

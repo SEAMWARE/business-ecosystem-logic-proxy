@@ -5846,6 +5846,152 @@ paths:
           $ref: '#/components/responses/UpstreamNotFound'
         '504':
           $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes:
+    get:
+      tags: [charging]
+      operationId: listAssetTypes
+      summary: The plugins
+      description: |
+        For a user who is logged in. The types of asset that the platform knows, which are the plugins that an administrator installed.
+        The answer is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              example: []
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes/installJob:
+    post:
+      tags: [charging]
+      operationId: installAssetType
+      summary: Install a plugin
+      description: |
+        For an administrator. The plugin is a file, sent as `multipart/form-data`, which goes on to the charging backend as it comes, up
+        to `http.uploadLimit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          $ref: '#/components/responses/NotAnAdministrator'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assetTypes/{pluginId}:
+    delete:
+      tags: [charging]
+      operationId: removeAssetType
+      summary: Remove a plugin
+      description: For an administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: pluginId
+          in: path
+          required: true
+          description: The identifier of the plugin.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          $ref: '#/components/responses/NotAnAdministrator'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/api/assetManagement/assets/{assetId}:
+    get:
+      tags: [charging]
+      operationId: getAssetFile
+      summary: The file of an asset
+      description: For a user who is logged in. What the charging backend says about the file of the asset, which is not for a shared cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: assetId
+          in: path
+          required: true
+          description: The identifier of the asset.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer of the charging backend.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+              example:
+                ok: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
   /charging/api/assetManagement/assets/uploadJob:
     post:
       tags: [charging]
@@ -5854,7 +6000,8 @@ paths:
       description: |
         For a user who is logged in. The file travels in the body in base64, as `{ content: { name, data }, contentType, isPublic }`, which
         makes it the biggest body that the proxy takes (`http.bodyLimit`). The name, the type and the content are checked, and only those
-        fields and `isPublic` are sent on.
+        fields and `isPublic` are sent on. It can also be sent as `multipart/form-data`, with the file in `file` and the rest in `json`,
+        and then it goes on to the backend as it comes, up to `http.uploadLimit`.
       security:
         - bearerAuth: []
       parameters:
@@ -5863,6 +6010,10 @@ paths:
         required: true
         content:
           application/json:
+            schema:
+              type: object
+              additionalProperties: true
+          multipart/form-data:
             schema:
               type: object
               additionalProperties: true
