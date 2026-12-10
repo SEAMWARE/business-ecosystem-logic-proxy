@@ -41,7 +41,7 @@ let productSpecs: (offset: number) => Reply;
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port), BAE_UPSTREAMS__CHARGING__HOST: '127.0.0.1', BAE_UPSTREAMS__CHARGING__PORT: String(upstream.port) });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -61,6 +61,11 @@ beforeEach(() => {
     productSpecs = () => ({ status: 200, body: '[]' });
     upstream.answer((res) => {
         const request = upstream.seen as Seen;
+        // The charging backend checks the specification and is told about it: it accepts everything, and is not one of the calls to the catalog
+        if (request.url?.startsWith('/charging/') === true) {
+            upstream.json(res, 200, '{}');
+            return;
+        }
         seen.push({ method: request.method, url: request.url, body: request.body });
         let reply = written;
         if (request.url?.startsWith(PRODUCT_SPECS) === true) {

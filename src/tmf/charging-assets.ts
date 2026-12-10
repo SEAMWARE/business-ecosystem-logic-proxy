@@ -7,16 +7,27 @@ import { isRecord } from './related-party';
 import { parseJson } from './specification/specifications';
 import { TmfProxy } from './tmf-proxy';
 
+const FAILED = {
+    product: 'The server has failed validating the product specification',
+    service: 'The server has failed validating the service specification',
+    resource: 'The server has failed validating the resource specification',
+    offering: 'The server has failed validating the offering'
+};
+
 // What the charging backend says about the request itself, which the client is told as it is
 const CLIENT_ERRORS = [400, 403, 409, 422];
 
 const PRODUCTS = '/charging/api/assetManagement/assets/validateJob';
+const SERVICES = '/charging/api/assetManagement/assets/validateServiceJob';
+const RESOURCES = '/charging/api/assetManagement/assets/validateResourceJob';
 const OFFERINGS = '/charging/api/assetManagement/assets/offeringJob';
 
 /**
- * What the charging backend is told about the products and the offerings of the catalog, so that it can check them, keep what it
- * needs and take it back. It answers each call before it is over, and what it says about the request goes to the client as it
- * is; any other failure is a bad gateway. The routes and the `action` of each call are the backend's, and are known only here.
+ * What the charging backend is told about the products, the services, the resources and the offerings of the catalog. Before a
+ * write it checks what is going to be written (`create`, or `update` with what the result would be), and the write does not go on
+ * if it refuses. After a write that went through it is told (`post-create`, `post-update`) so that it keeps what it needs, and a
+ * failure of that is only logged: it is not for the client, since the catalog already has the change. The routes and the `action` of
+ * each call are the backend's, and are known only here.
  */
 @Injectable()
 export class ChargingAssets {
@@ -26,50 +37,74 @@ export class ChargingAssets {
 
     /** The product is valid, before it is made. */
     validateProduct(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'create', product }, 'The server has failed validating the product specification');
+        return this.call(req, PRODUCTS, { action: 'create', product }, FAILED.product);
     }
 
-    /** The product was made. */
-    attachProduct(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'attach', product }, 'The server has failed validating the product specification');
+    /** The product, as it would be left, is valid, before it is changed. */
+    validateProductUpdate(req: Request, product: unknown): Promise<void> {
+        return this.call(req, PRODUCTS, { action: 'update', product }, FAILED.product);
     }
 
-    /** The product was not made after all. */
-    rollbackProduct(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'rollback_create', product }, 'The server has failed validating the product specification');
+    postCreateProduct(req: Request, product: unknown): Promise<void> {
+        return this.told(req, PRODUCTS, { action: 'post-create', product });
     }
 
-    /** The product is valid as a new version, before it is changed. */
-    validateProductUpgrade(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'upgrade', product }, 'The server has failed validating the product specification');
+    postUpdateProduct(req: Request, product: unknown): Promise<void> {
+        return this.told(req, PRODUCTS, { action: 'post-update', product });
     }
 
-    /** The product was changed to a new version. */
-    attachProductUpgrade(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'attach_upgrade', product }, 'The server has failed validating the product specification');
+    /** The service specification is valid, before it is made (`create`) or changed (`update`, with what it would be). */
+    validateService(req: Request, action: 'create' | 'update', service: unknown): Promise<void> {
+        return this.call(req, SERVICES, { action, service }, FAILED.service);
     }
 
-    /** The product was not changed after all. */
-    rollbackProductUpgrade(req: Request, product: unknown): Promise<void> {
-        return this.call(req, PRODUCTS, { action: 'rollback_upgrade', product }, 'The server has failed validating the product specification');
+    postWriteService(req: Request, action: 'post-create' | 'post-update', service: unknown): Promise<void> {
+        return this.told(req, SERVICES, { action, service });
+    }
+
+    /** The resource specification is valid, before it is made (`create`) or changed (`update`, with what it would be). */
+    validateResource(req: Request, action: 'create' | 'update', resource: unknown): Promise<void> {
+        return this.call(req, RESOURCES, { action, resource }, FAILED.resource);
+    }
+
+    postWriteResource(req: Request, action: 'post-create' | 'post-update', resource: unknown): Promise<void> {
+        return this.told(req, RESOURCES, { action, resource });
     }
 
     /** The offering is valid, before it is made. */
     validateOffering(req: Request, offering: unknown): Promise<void> {
-        return this.call(req, OFFERINGS, { action: 'create', offering }, 'The server has failed validating the offering');
+        return this.call(req, OFFERINGS, { action: 'create', offering }, FAILED.offering);
     }
 
-    /** The offering was made. */
-    attachOffering(req: Request, offering: unknown): Promise<void> {
-        return this.call(req, OFFERINGS, { action: 'attach', offering }, 'The server has failed validating the offering');
+    /** The offering, as it would be left, is valid, before it is changed. */
+    validateOfferingUpdate(req: Request, offering: unknown): Promise<void> {
+        return this.call(req, OFFERINGS, { action: 'update', offering }, FAILED.offering);
     }
 
-    /** The offering was changed. */
-    updateOffering(req: Request, offering: unknown): Promise<void> {
-        return this.call(req, OFFERINGS, { action: 'update', offering }, 'The server has failed validating the offering');
+    postCreateOffering(req: Request, offering: unknown): Promise<void> {
+        return this.told(req, OFFERINGS, { action: 'post-create', offering });
     }
 
-    /** `payload` is `{ action, product }` or `{ action, offering }`; only the action, the kind and the id are written to the log. */
+    postUpdateOffering(req: Request, offering: unknown): Promise<void> {
+        return this.told(req, OFFERINGS, { action: 'post-update', offering });
+    }
+
+    /** Tells what was already written: the backend failing is logged, and goes no further. */
+    private async told(req: Request, path: string, payload: { action: string } & Record<string, unknown>): Promise<void> {
+        try {
+            await this.call(req, path, payload, 'The charging backend could not be told');
+        } catch (error) {
+            const { action, ...rest } = payload;
+            const [kind] = Object.keys(rest);
+            const subject = kind === undefined ? undefined : rest[kind];
+            this.logger.warn(
+                { action, kind, assetId: isRecord(subject) && typeof subject['id'] === 'string' ? subject['id'] : 'unknown', reason: error instanceof Error ? error.message : 'unknown error' },
+                'The charging backend was not told of a write that went through'
+            );
+        }
+    }
+
+    /** `payload` is `{ action, <kind> }` with the kind being product, service, resource or offering; only the action, the kind and the id are written to the log. */
     private async call(req: Request, path: string, payload: { action: string } & Record<string, unknown>, failure: string): Promise<void> {
         const { action, ...rest } = payload;
         const [kind] = Object.keys(rest);
@@ -81,9 +116,6 @@ export class ChargingAssets {
         } catch (error) {
             this.logger.warn({ action, kind, assetId: id, err: error }, 'The charging backend could not be reached');
             throw error;
-        }
-        if (action.startsWith('rollback')) {
-            this.logger.warn({ action, kind, assetId: id, statusCode: response.status }, 'The charging backend was told to take back what it kept');
         }
         if (response.status < 400) {
             return;

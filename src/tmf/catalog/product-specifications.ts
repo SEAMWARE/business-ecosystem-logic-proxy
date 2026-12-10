@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -6,7 +5,6 @@ import { BadGatewayError, DomainError, ForbiddenError } from '../../common/domai
 import { AppConfigService } from '../../config/app-config.service';
 import type { UpstreamName } from '../../config/upstream-names';
 import { ChargingAssets } from '../charging-assets';
-import { AS_JSON } from '../http-options';
 import { OwnedResources } from '../owned-resources';
 import { isRecord, isRelatedAs } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
@@ -19,7 +17,7 @@ import { FileGuards } from '../../files/file-guards';
 import { hasInvalidProfilePicture } from './launch-requirements';
 import { orchestrationPlanProblem } from './orchestration-plan';
 import { PriceReferences } from './price-references';
-import { isDigital, removedCharacteristicIds, sameCustomCharacteristics, upgradeOf, validCharacteristics } from './product-rules';
+import { removedCharacteristicIds, validCharacteristics } from './product-rules';
 
 type Json = Record<string, unknown>;
 
@@ -108,45 +106,12 @@ export class ProductSpecifications extends Specifications {
         product['validFor'] ??= { startDateTime: new Date().toISOString() };
         await this.assertValid(req, product, null);
         await this.charging.validateProduct(req, product);
-        return async () => {
-            try {
-                await this.charging.rollbackProduct(req, product);
-                return undefined;
-            } catch (error) {
-                return `the charging backend could not be told that the product was not made (${reasonOf(error)})`;
-            }
-        };
+        return undefined;
     }
 
-    /** The charging backend is told the product was made; if it cannot be, the product is retired and taken back, so that nobody can buy what it does not know. */
+    /** The charging backend is told the product was made; it is only logged when it cannot be, since the catalog has the product. */
     protected override async afterCreate(req: Request, created: Json): Promise<void> {
-        try {
-            await this.charging.attachProduct(req, created);
-        } catch (error) {
-            const id = String(created['id']);
-            const left = await this.takenBack(req, id, created);
-            throw new BadGatewayError(`The product spec ${id} was created and the charging backend could not be told (${reasonOf(error)}); ${left}`);
-        }
-    }
-
-    private async takenBack(req: Request, id: string, created: Json): Promise<string> {
-        let retired = false;
-        try {
-            const response = await this.proxy.send(req, { upstream: this.api.upstream, path: this.path(id), method: 'PATCH', body: JSON.stringify({ lifecycleStatus: 'Retired' }), ...AS_JSON, search: '' });
-            retired = response.status < 400;
-        } catch {
-            // The same as an answer that refuses it
-        }
-        let rolledBack = false;
-        try {
-            await this.charging.rollbackProduct(req, created);
-            rolledBack = true;
-        } catch {
-            // Said below
-        }
-        this.log.warn({ productSpecId: id, retired, rolledBack }, 'A product spec could not be told to the charging backend');
-        const left = [retired ? undefined : 'it could not be retired and has to be retired by hand', rolledBack ? undefined : 'the charging backend could not be told to take it back'].filter((one) => one !== undefined);
-        return left.length === 0 ? 'it was retired' : left.join(' and ');
+        await this.charging.postCreateProduct(req, created);
     }
 
     protected override async beforeUpdate(req: Request, id: string, current: Json, changes: Json): Promise<Undo | undefined> {
@@ -167,79 +132,32 @@ export class ProductSpecifications extends Specifications {
         if (statusOf(current['lifecycleStatus']) !== 'launched' && status === 'launched') {
             await this.assertDependenciesLaunched(req, current, changes);
         }
-        this.assertUpgradeAllowed(current, changes);
         await this.assertValid(req, changes, Array.isArray(current['productSpecCharacteristic']) ? (current['productSpecCharacteristic'] as unknown[]) : []);
-        const upgrade = upgradeOf(current, changes);
-        if (upgrade === undefined) {
-            return undefined;
-        }
-        await this.charging.validateProductUpgrade(req, upgrade);
-        return async () => {
-            try {
-                await this.charging.rollbackProductUpgrade(req, upgrade);
-                return undefined;
-            } catch (error) {
-                return `the charging backend could not be told that the product ${id} was not upgraded (${reasonOf(error)})`;
-            }
-        };
+        await this.charging.validateProductUpdate(req, this.proposed(current, changes));
+        return undefined;
+    }
+
+    /** The charging backend is told of the change before what depended on a removed characteristic is updated. */
+    protected override async afterUpdate(req: Request, updated: Json): Promise<void> {
+        await this.charging.postUpdateProduct(req, updated);
     }
 
     protected override prepareUpdate(current: Json, changes: Json): { changes: Json; after?: (req: Request) => Promise<void> } {
         const removed = removedCharacteristicIds(current, changes);
-        const upgrade = upgradeOf(current, changes);
-        if (removed.length === 0 && upgrade === undefined) {
+        if (removed.length === 0) {
             return { changes };
         }
         const id = String(current['id']);
         return {
             changes,
-            // The charging backend takes back an upgrade that it is not told of in 15 seconds, so it is told first
             after: async (req) => {
-                if (upgrade !== undefined) {
-                    await this.upgradeTold(req, id, current, upgrade);
-                }
-                if (removed.length > 0) {
-                    try {
-                        await this.prices.remove(req, id, removed);
-                    } catch (error) {
-                        throw new BadGatewayError(`The product spec ${id} was changed and ${reasonOf(error).replace(/^The /, 'the ')}`);
-                    }
+                try {
+                    await this.prices.remove(req, id, removed);
+                } catch (error) {
+                    throw new BadGatewayError(`The product spec ${id} was changed and ${reasonOf(error).replace(/^The /, 'the ')}`);
                 }
             }
         };
-    }
-
-    /** The charging backend is told the new version is made; if it cannot be, the product goes back to the version of its asset, which is the one the backend keeps. */
-    private async upgradeTold(req: Request, id: string, current: Json, upgrade: { id: string; version: unknown; productSpecCharacteristic: unknown }): Promise<void> {
-        try {
-            await this.charging.attachProductUpgrade(req, upgrade);
-            return;
-        } catch (error) {
-            const reason = reasonOf(error);
-            let back = 'the previous version could not be restored and has to be restored by hand';
-            try {
-                const response = await this.proxy.send(req, {
-                    upstream: this.api.upstream,
-                    path: this.path(id),
-                    method: 'PATCH',
-                    body: JSON.stringify({ version: current['version'], productSpecCharacteristic: current['productSpecCharacteristic'] }),
-                    ...AS_JSON,
-                    search: ''
-                });
-                if (response.status < 400) {
-                    back = 'the previous version was restored';
-                }
-            } catch {
-                // Said in the answer
-            }
-            try {
-                await this.charging.rollbackProductUpgrade(req, upgrade);
-            } catch {
-                // The backend takes the upgrade back by itself when its time is over
-            }
-            this.log.warn({ productSpecId: id, outcome: back }, 'The upgrade of a product spec could not be told to the charging backend');
-            throw new BadGatewayError(`The product spec ${id} was upgraded and the charging backend could not be told (${reason}); ${back}`);
-        }
     }
 
     // ---- What a product has to be
@@ -295,25 +213,6 @@ export class ProductSpecifications extends Specifications {
             if (found['lifecycleStatus'] && !['active', 'launched'].includes(statusOf(found['lifecycleStatus']))) {
                 throw new DomainError('Only Active or Launched product specs can be included in a bundle', 422);
             }
-        }
-    }
-
-    /** What changes of a digital product, whose asset is behind it: only a new version brings new asset information, and nothing else changes in it. */
-    private assertUpgradeAllowed(current: Json, changes: Json): void {
-        if (!isDigital(current['productSpecCharacteristic'])) {
-            return;
-        }
-        const version = changes['version'];
-        const chars = changes['productSpecCharacteristic'];
-        const sameVersion = Boolean(version) && JSON.stringify(version) === JSON.stringify(current['version']);
-        if (version && !isDigital(chars) && !sameVersion) {
-            throw new DomainError('To upgrade product specifications it is required to provide new asset info', 422);
-        }
-        if (sameVersion || (version === undefined && chars && !isDeepStrictEqual(chars, current['productSpecCharacteristic']))) {
-            throw new DomainError('Product specification characteristics only can be updated for upgrading digital products', 422);
-        }
-        if (version && isDigital(chars) && !sameCustomCharacteristics(chars, current['productSpecCharacteristic'])) {
-            throw new DomainError('It is not allowed to update custom characteristics during a product upgrade', 422);
         }
     }
 

@@ -323,7 +323,13 @@ describe('responses against docs/openapi.yaml', () => {
                 ...base,
                 status: '404',
                 headers,
-                arrange: () => tmforum.answer((res) => tmforum.json(res, 404, '{"error":"Not found"}'))
+                // The charging backend checks what is written before the catalog is asked, and accepts it: what is not found is in the catalog
+                arrange: () =>
+                    tmforum.answer((res) =>
+                        /\/api\/assetManagement\/assets\/(validate|offering)/.test(tmforum.seen?.url ?? '')
+                            ? tmforum.json(res, 200, '{}')
+                            : tmforum.json(res, 404, '{"error":"Not found"}')
+                    )
             },
             {
                 ...base,

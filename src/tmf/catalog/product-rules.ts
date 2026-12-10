@@ -3,7 +3,6 @@ import { isRecord } from '../related-party';
 
 type Json = Record<string, unknown>;
 
-const DIGITAL = ['asset type', 'media type', 'location'];
 const COMPLIANCE = 'compliance:vc';
 
 const nameOf = (characteristic: unknown): string => (isRecord(characteristic) && typeof characteristic['name'] === 'string' ? characteristic['name'].trim().toLowerCase() : '');
@@ -47,18 +46,6 @@ export const validCharacteristics = (characteristics: unknown, previous: unknown
     return before === null ? credentials.length === 0 : isDeepStrictEqual(credentials, before);
 };
 
-/** Whether the characteristics are those of a digital product, which has an asset behind it: its type, its media type and where it is. */
-export const isDigital = (characteristics: unknown): boolean => {
-    const names = new Set(listOf(characteristics).map(nameOf));
-    return DIGITAL.every((name) => names.has(name));
-};
-
-/** Whether two products have the same characteristics that are not about the asset. */
-export const sameCustomCharacteristics = (first: unknown, second: unknown): boolean => {
-    const custom = (characteristics: unknown): unknown[] => listOf(characteristics).filter((characteristic) => !DIGITAL.includes(nameOf(characteristic)));
-    return isDeepStrictEqual(custom(first), custom(second));
-};
-
 /** The ids of the characteristics that the product has and the changes leave out; nothing is removed when the changes do not send them. */
 export const removedCharacteristicIds = (current: Json, changes: Json): string[] => {
     if (!Array.isArray(changes['productSpecCharacteristic'])) {
@@ -68,21 +55,4 @@ export const removedCharacteristicIds = (current: Json, changes: Json): string[]
     return listOf(current['productSpecCharacteristic']).flatMap((characteristic) =>
         isRecord(characteristic) && typeof characteristic['id'] === 'string' && characteristic['id'] !== '' && !kept.has(characteristic['id']) ? [characteristic['id']] : []
     );
-};
-
-const sameVersion = (first: unknown, second: unknown): boolean => JSON.stringify(first) === JSON.stringify(second);
-
-/** What the charging backend is told when a digital product gets a new version: nothing when it does not, as when it only changes. */
-export const upgradeOf = (current: Json, changes: Json): { id: string; version: unknown; productSpecCharacteristic: unknown } | undefined => {
-    const version = changes['version'];
-    if (
-        !isDigital(current['productSpecCharacteristic']) ||
-        !version ||
-        sameVersion(version, current['version']) ||
-        !changes['productSpecCharacteristic'] ||
-        !isDigital(changes['productSpecCharacteristic'])
-    ) {
-        return undefined;
-    }
-    return { id: String(current['id']), version, productSpecCharacteristic: changes['productSpecCharacteristic'] };
 };

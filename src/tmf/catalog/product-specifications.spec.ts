@@ -133,6 +133,7 @@ beforeEach(() => {
 });
 
 const writes = () => seen.filter((request) => request.method !== 'GET');
+const catalogWrites = () => writes().filter((request) => request.path !== CHARGING);
 const toCharging = () => seen.filter((request) => request.path === CHARGING).map((request) => (JSON.parse(request.body) as { action: string }).action);
 const sent = (request: Seen | undefined) => JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
 const send = (method: string, path: string, headers: Record<string, string>, body?: object) =>
@@ -181,7 +182,7 @@ describe('creating a product spec', () => {
         const response = await post(make());
         expect(response.status).toBe(201);
         expect(seen.map((request) => `${request.method} ${request.path.split('/').slice(-1)[0]}`)).toEqual(['POST validateJob', 'POST productSpecification', 'POST validateJob']);
-        expect(toCharging()).toEqual(['create', 'attach']);
+        expect(toCharging()).toEqual(['create', 'post-create']);
         expect(sent(seen[2])['product']).toMatchObject({ id: 'ps-new' });
         // What the portal does not say is when it starts to be valid, which is now
         expect(sent(seen[0])['product']).toMatchObject({ validFor: { startDateTime: expect.any(String) as string } });
@@ -204,25 +205,19 @@ describe('creating a product spec', () => {
         expect(writes().map((request) => request.path)).toEqual([CHARGING]);
     });
 
-    it('tells the charging backend to take it back when it cannot be made', async () => {
+    it('tells the backend nothing more when it cannot be made', async () => {
         created = { status: 500, body: '{}' };
         expect((await post(make())).status).toBe(500);
-        expect(toCharging()).toEqual(['create', 'rollback_create']);
+        expect(toCharging()).toEqual(['create']);
     });
 
-    it('retires it and takes it back when the backend cannot be told that it was made', async () => {
-        charging = (action) => (action === 'attach' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
+    it('is made all the same when the backend cannot be told that it was made, which is only logged', async () => {
+        charging = (action) => (action === 'post-create' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
         const response = await post(make());
-        expect(response.status).toBe(502);
-        expect(await message(response)).toContain('ps-new was created and the charging backend could not be told');
-        expect(writes().map((request) => `${request.method} ${request.path.split('/').slice(-1)[0]}`)).toEqual([
-            'POST validateJob',
-            'POST productSpecification',
-            'POST validateJob',
-            'PATCH ps-new',
-            'POST validateJob'
-        ]);
-        expect(toCharging()).toEqual(['create', 'attach', 'rollback_create']);
+        expect(response.status).toBe(201);
+        expect(await response.json()).toMatchObject({ id: 'ps-new' });
+        expect(writes().map((request) => `${request.method} ${request.path.split('/').slice(-1)[0]}`)).toEqual(['POST validateJob', 'POST productSpecification', 'POST validateJob']);
+        expect(toCharging()).toEqual(['create', 'post-create']);
     });
 
     it.each([
@@ -265,7 +260,7 @@ describe('creating a product spec', () => {
 
         it('is made when it is right', async () => {
             expect((await post(bundle(['ps-1', 'ps-launched']))).status).toBe(201);
-            expect(toCharging()).toEqual(['create', 'attach']);
+            expect(toCharging()).toEqual(['create', 'post-create']);
         });
     });
 });
@@ -281,11 +276,11 @@ describe('changing a product spec', () => {
 
     it('sets when it starts to be valid when it has no such date', async () => {
         expect((await patch({ description: 'x' })).status).toBe(200);
-        expect(sent(writes()[0])).toMatchObject({ description: 'x', validFor: { startDateTime: expect.any(String) as string } });
+        expect(sent(catalogWrites()[0])).toMatchObject({ description: 'x', validFor: { startDateTime: expect.any(String) as string } });
         seen = [];
         stored['productSpecification']!['ps-1'] = product({ validFor: { startDateTime: '2020-01-01T00:00:00.000Z' } });
         expect((await patch({ description: 'y' })).status).toBe(200);
-        expect(sent(writes()[0])).toEqual({ description: 'y' });
+        expect(sent(catalogWrites()[0])).toEqual({ description: 'y' });
     });
 
     it('follows the life cycle', async () => {
@@ -366,52 +361,36 @@ describe('changing a product spec', () => {
         });
     });
 
-    describe('a digital product', () => {
-        it('has a new version when it comes with its new asset, which the charging backend checks first and is told after', async () => {
-            const response = await patch({ version: '2.0', productSpecCharacteristic: NEW_ASSET }, 'ps-digital');
+    describe('the charging backend', () => {
+        it('checks what the product would be, before the change, and is told of it after', async () => {
+            const response = await patch({ description: 'x' });
             expect(response.status).toBe(200);
-            expect(seen.filter((request) => request.method !== 'GET').map((request) => request.path.split('/').slice(-1)[0])).toEqual(['validateJob', 'ps-digital', 'validateJob']);
-            expect(toCharging()).toEqual(['upgrade', 'attach_upgrade']);
-            expect(sent(writes()[0])['product']).toMatchObject({ id: 'ps-digital', version: '2.0' });
+            expect(writes().map((request) => request.path.split('/').slice(-1)[0])).toEqual(['validateJob', 'ps-1', 'validateJob']);
+            expect(toCharging()).toEqual(['update', 'post-update']);
+            // What it checks is the product as it would be left: what it has, with what the seller sends in its place
+            expect(sent(writes()[0])['product']).toMatchObject({ id: 'ps-1', name: 'Data', description: 'x' });
+            expect(sent(writes()[2])['product']).toMatchObject({ id: 'ps-1' });
         });
 
-        it('does not change when the charging backend refuses the new version', async () => {
+        it('does not let the change be made when it refuses it, and says what it said', async () => {
             charging = () => ({ status: 422, body: JSON.stringify({ error: 'The new asset is not valid' }) });
-            const response = await patch({ version: '2.0', productSpecCharacteristic: NEW_ASSET }, 'ps-digital');
+            const response = await patch({ description: 'x' });
             expect(response.status).toBe(422);
             expect(await message(response)).toBe('The new asset is not valid');
             expect(writes().map((request) => request.path)).toEqual([CHARGING]);
         });
 
-        it('tells the charging backend to go back when the change fails', async () => {
-            patched = { status: 500, body: '{}' };
-            expect((await patch({ version: '2.0', productSpecCharacteristic: NEW_ASSET }, 'ps-digital')).status).toBe(500);
-            expect(toCharging()).toEqual(['upgrade', 'rollback_upgrade']);
+        it('is not what the client is told about when it cannot be told that the change was made', async () => {
+            charging = (action) => (action === 'post-update' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
+            expect((await patch({ description: 'x' })).status).toBe(200);
+            expect(toCharging()).toEqual(['update', 'post-update']);
         });
 
-        it('tells the client when the charging backend cannot be told that it was upgraded', async () => {
-            charging = (action) => (action === 'attach_upgrade' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
+        it('takes a new version of a digital product like any other change, as the backend is the one that knows its asset', async () => {
             const response = await patch({ version: '2.0', productSpecCharacteristic: NEW_ASSET }, 'ps-digital');
-            expect(response.status).toBe(502);
-            const said = await message(response);
-            expect(said).toContain('was upgraded and the charging backend could not be told');
-            expect(said).toContain('the previous version was restored');
-            // The change, then what it was before, and the backend is told to go back
-            const patches = writes().filter((request) => request.method === 'PATCH');
-            expect(sent(patches[1])).toEqual({ version: '1.0', productSpecCharacteristic: DIGITAL });
-            expect(toCharging()).toEqual(['upgrade', 'attach_upgrade', 'rollback_upgrade']);
-        });
-
-        it.each([
-            ['a version without its asset', { version: '2.0' }, 'To upgrade product specifications it is required to provide new asset info'],
-            ['characteristics without a version', { productSpecCharacteristic: [...DIGITAL, { name: 'Size' }] }, 'Product specification characteristics only can be updated for upgrading digital products'],
-            ['the same version', { version: '1.0', productSpecCharacteristic: NEW_ASSET }, 'Product specification characteristics only can be updated for upgrading digital products'],
-            ['other characteristics with a new version', { version: '2.0', productSpecCharacteristic: [...NEW_ASSET, { name: 'Size' }] }, 'It is not allowed to update custom characteristics during a product upgrade']
-        ])('does not take %s', async (_name, changes, expected) => {
-            const response = await patch(changes, 'ps-digital');
-            expect(response.status).toBe(422);
-            expect(await message(response)).toBe(expected);
-            expect(writes()).toEqual([]);
+            expect(response.status).toBe(200);
+            expect(toCharging()).toEqual(['update', 'post-update']);
+            expect(sent(writes()[0])['product']).toMatchObject({ id: 'ps-digital', version: '2.0' });
         });
     });
 });
