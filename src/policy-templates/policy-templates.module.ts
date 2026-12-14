@@ -1,15 +1,12 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { ContractManagerModule } from '../contract-manager/contract-manager.module';
 import { PolicyTemplateController } from './policy-template.controller';
-import { PolicyTemplateDefaultsService } from './policy-template-defaults.service';
-import { PolicyTemplateRepository } from './policy-template.repository';
-import { PolicyTemplate, PolicyTemplateSchema } from './policy-template.schema';
 import { PolicyTemplateService } from './policy-template.service';
 
-/** The templates of ODRL policy of the sellers, the predefined policies: `/policyTemplates`, while the feature is on. */
+/** The templates of ODRL policy, the predefined policies: `/policyTemplates`, while the feature is on. They are kept by the contract manager. */
 @Module({
-    imports: [MongooseModule.forFeature([{ name: PolicyTemplate.name, schema: PolicyTemplateSchema }])],
+    imports: [ContractManagerModule],
     controllers: [PolicyTemplateController],
-    providers: [PolicyTemplateRepository, PolicyTemplateService, PolicyTemplateDefaultsService]
+    providers: [PolicyTemplateService]
 })
 export class PolicyTemplatesModule {}
