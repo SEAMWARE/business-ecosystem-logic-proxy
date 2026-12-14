@@ -1838,14 +1838,141 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: The contract manager is not reachable
-  /policyTemplates/{id}:
-    parameters:
-      - name: id
-        in: path
+  /policyTemplates/mappings:
+    get:
+      tags: [policyTemplates]
+      operationId: getPolicyMappings
+      summary: What a policy can use
+      description: |
+        The actions, operators, operands and so on that a policy can use at the PAP of the contract manager, or at that of the remote contract management of the organisation the request acts for. It is what the policy editor reads to build a policy, and it is given as the PAP gives it. A seller or an administrator (a buyer gets 403). Only while the feature is on; otherwise 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The mappings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The user is not a seller or an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+        '502':
+          description: The contract manager, or the contract management of the organisation, could not be reached or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+  /policyTemplates/validate:
+    post:
+      tags: [policyTemplates]
+      operationId: validatePolicy
+      summary: Whether a policy works against an input
+      description: |
+        The PAP evaluates the policy against an HTTP request (`testRequest`) or a JSON payload (`jsonInput`), not both, and nothing is stored. A policy that is not allowed is a normal answer (200, `allow: false` with its explanation); a policy that the PAP cannot translate is 400. It is done at the PAP of the contract manager, or at that of the remote contract management of the organisation the request acts for, which is never taken from the body: only `policy`, `testRequest`, `jsonInput` and `additionalContexts` are passed on. A seller or an administrator (a buyer gets 403), and the body is at most 200000 characters (413). The policy and the input are not logged. Only while the feature is on; otherwise 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
         required: true
-        description: The id the PAP gave to the template.
-        schema:
-          type: string
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [policy]
+              properties:
+                policy:
+                  type: object
+                  additionalProperties: true
+                testRequest:
+                  type: object
+                  properties:
+                    method:
+                      type: string
+                      enum: [POST, PATCH, PUT, GET, DELETE]
+                    host:
+                      type: string
+                    path:
+                      type: string
+                    protocol:
+                      type: string
+                      enum: [https]
+                    body:
+                      type: object
+                      additionalProperties: true
+                    headers:
+                      type: object
+                      additionalProperties: true
+                jsonInput:
+                  type: object
+                  required: [payload]
+                  properties:
+                    payload:
+                      type: object
+                      additionalProperties: true
+                    subject:
+                      type: object
+                      additionalProperties: true
+                additionalContexts:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: true
+      responses:
+        '200':
+          description: The result of the evaluation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  allow:
+                    type: boolean
+                  explanation:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          description: The body is not valid, or the PAP cannot translate the policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The user is not a seller or an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+        '413':
+          description: The body is too long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: The validation is too long (at most 200000 characters)
+        '502':
+          description: The contract manager, or the contract management of the organisation, could not be reached or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+  /policyTemplates/{id}:
     get:
       tags: [policyTemplates]
       operationId: getPolicyTemplate
@@ -1853,6 +1980,12 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: id
+          in: path
+          required: true
+          description: The id the PAP gave to the template.
+          schema:
+            type: string
         - $ref: '#/components/parameters/RequestId'
       responses:
         '200':
@@ -1887,6 +2020,12 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: id
+          in: path
+          required: true
+          description: The id the PAP gave to the template.
+          schema:
+            type: string
         - $ref: '#/components/parameters/RequestId'
       requestBody:
         required: true
@@ -1937,6 +2076,12 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: id
+          in: path
+          required: true
+          description: The id the PAP gave to the template.
+          schema:
+            type: string
         - $ref: '#/components/parameters/RequestId'
       responses:
         '204':

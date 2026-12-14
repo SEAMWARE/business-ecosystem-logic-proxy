@@ -2,7 +2,7 @@ import { All, Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, 
 import type { Request } from 'express';
 import { hasRole } from '../auth/access/roles';
 import { requireUser } from '../auth/access/current-user';
-import { NotFoundError } from '../common/domain-error';
+import { DomainError, NotFoundError } from '../common/domain-error';
 import { PageHeaderInterceptor } from '../common/paging/page-header.interceptor';
 import { AppConfigService } from '../config/app-config.service';
 import { RequireFeature } from '../features/require-feature';
@@ -17,12 +17,15 @@ import {
     type PolicyTemplateForm,
     type PolicyTemplateView
 } from './policy-template-form';
+import { policyValidationForm, MAX_VALIDATION_CHARS } from './policy-validation-form';
+import { PolicyValidationService } from './policy-validation.service';
 import { PolicyTemplateReaderGuard } from './policy-template-reader.guard';
 import { PolicyTemplateService, type PolicyCaller } from './policy-template.service';
 
 /**
- * The templates of ODRL policy (the predefined policies), which are the contract manager's. A seller or an administrator reads them (a buyer does not); only an administrator
- * makes, replaces or removes one, because nobody owns them. Only while the feature is on; anything else under it is closed.
+ * The templates of ODRL policy (the predefined policies), which are the contract manager's. A seller or an administrator reads them (a buyer
+ * does not); only an administrator makes, replaces or removes one, because nobody owns them. Besides them, what the policy editor asks:
+ * the mappings and the validation, for the same two roles. Only while the feature is on; anything else under it is closed.
  */
 @RequireFeature('policyTemplates')
 @UseInterceptors(BodyTextInterceptor, PageHeaderInterceptor)
@@ -30,6 +33,7 @@ import { PolicyTemplateService, type PolicyCaller } from './policy-template.serv
 export class PolicyTemplateController {
     constructor(
         private readonly policies: PolicyTemplateService,
+        private readonly validation: PolicyValidationService,
         private readonly config: AppConfigService
     ) {}
 
@@ -42,6 +46,24 @@ export class PolicyTemplateController {
     @UseGuards(PolicyTemplateReaderGuard)
     list(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Page<PolicyTemplateView>> {
         return this.policies.list(this.callerOf(req), parseRequest(policyTemplateListQuery, query, 'Validation failed'));
+    }
+
+    /** What a policy can use (the actions, operators…), for the policy editor. It has to come before `:id`. */
+    @Get('mappings')
+    @UseGuards(PolicyTemplateReaderGuard)
+    mappings(@Req() req: Request): Promise<Record<string, unknown>> {
+        return this.validation.mappings(req);
+    }
+
+    /** Whether a policy works against a test input; nothing is stored. A policy that is not allowed is an answer, not an error. */
+    @Post('validate')
+    @HttpCode(200)
+    @UseGuards(PolicyTemplateReaderGuard)
+    validate(@Req() req: Request, @Body(JsonObjectBodyPipe) body: string): Promise<Record<string, unknown>> {
+        if (body.length > MAX_VALIDATION_CHARS) {
+            throw new DomainError(`The validation is too long (at most ${MAX_VALIDATION_CHARS} characters)`, 413);
+        }
+        return this.validation.validate(req, parseRequest(policyValidationForm, JSON.parse(body), 'Validation failed'));
     }
 
     @Get(':id')
