@@ -5,10 +5,18 @@ type Json = Record<string, unknown>;
 
 const COMPLIANCE = 'compliance:vc';
 
-const nameOf = (characteristic: unknown): string =>
-    isRecord(characteristic) && typeof characteristic['name'] === 'string'
-        ? characteristic['name'].trim().toLowerCase()
-        : '';
+/**
+ * The characteristic that tells the contract manager where the policies and credentials of a product are installed: `local` is its own PAP,
+ * whatever contract manager the seller's organisation declares. It is the proxy's, not the seller's, so what comes in is dropped and the
+ * proxy puts it back when its rule says so.
+ */
+export const CONTRACT_MANAGEMENT_TARGET = 'contractManagementTarget';
+const TARGET_NAME = 'contract management target';
+
+const isTarget = (characteristic: unknown): boolean =>
+    isRecord(characteristic) && (characteristic['valueType'] === CONTRACT_MANAGEMENT_TARGET || nameOf(characteristic) === TARGET_NAME);
+
+const nameOf = (characteristic: unknown): string => (isRecord(characteristic) && typeof characteristic['name'] === 'string' ? characteristic['name'].trim().toLowerCase() : '');
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? (value as unknown[]) : []);
 
@@ -69,11 +77,26 @@ export const removedCharacteristicIds = (current: Json, changes: Json): string[]
         )
     );
     return listOf(current['productSpecCharacteristic']).flatMap((characteristic) =>
-        isRecord(characteristic) &&
-        typeof characteristic['id'] === 'string' &&
-        characteristic['id'] !== '' &&
-        !kept.has(characteristic['id'])
-            ? [characteristic['id']]
-            : []
+        isRecord(characteristic) && !isTarget(characteristic) && typeof characteristic['id'] === 'string' && characteristic['id'] !== '' && !kept.has(characteristic['id']) ? [characteristic['id']] : []
     );
+};
+
+/**
+ * Sets the destination of what the product installs, in the characteristics the seller sends: whatever they say about it is dropped, and
+ * `local` is put when the access policy names files of the file service, which this marketplace serves, so that its own PAP is the one that
+ * enforces them. Nothing is done when the changes send no characteristics, since they then keep the ones the product has.
+ */
+export const withContractManagementTarget = (product: Json, namesFiles: boolean): void => {
+    if (!Array.isArray(product['productSpecCharacteristic'])) {
+        return;
+    }
+    const kept = listOf(product['productSpecCharacteristic']).filter((characteristic) => !isTarget(characteristic));
+    if (namesFiles) {
+        kept.push({
+            name: 'Contract management target',
+            valueType: CONTRACT_MANAGEMENT_TARGET,
+            productSpecCharacteristicValue: [{ isDefault: true, value: 'local' }]
+        });
+    }
+    product['productSpecCharacteristic'] = kept;
 };

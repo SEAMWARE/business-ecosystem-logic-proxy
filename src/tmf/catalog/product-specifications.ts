@@ -21,10 +21,11 @@ import {
 } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
 import { FileGuards } from '../../files/file-guards';
+import { filePathsIn } from '../../files/file-policy';
 import { hasInvalidProfilePicture } from './launch-requirements';
 import { orchestrationPlanProblem } from './orchestration-plan';
 import { PriceReferences } from './price-references';
-import { removedCharacteristicIds, validCharacteristics } from './product-rules';
+import { removedCharacteristicIds, validCharacteristics, withContractManagementTarget } from './product-rules';
 
 type Json = Record<string, unknown>;
 
@@ -249,6 +250,8 @@ export class ProductSpecifications extends Specifications {
         ) {
             throw new DomainError('Invalid product spec characteristics', 422);
         }
+        // Last, so that what the seller sent about it is not what is checked nor kept
+        withContractManagementTarget(product, filePathsIn(product).length > 0);
         const problem = orchestrationPlanProblem(product['orchestrationPlan']);
         if (problem !== undefined) {
             throw new DomainError(problem, 422);
