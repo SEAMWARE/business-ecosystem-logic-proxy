@@ -13,6 +13,7 @@ import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { parseRequest } from '../tmf/schemas/parse';
 import {
     policyTemplateForm,
+    localQuery,
     policyTemplateListQuery,
     type PolicyTemplateForm,
     type PolicyTemplateView
@@ -51,25 +52,25 @@ export class PolicyTemplateController {
     /** What a policy can use (the actions, operators…), for the policy editor. It has to come before `:id`. */
     @Get('mappings')
     @UseGuards(PolicyTemplateReaderGuard)
-    mappings(@Req() req: Request): Promise<Record<string, unknown>> {
-        return this.validation.mappings(req);
+    mappings(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
+        return this.validation.mappings(req, this.localOf(query));
     }
 
     /** Whether a policy works against a test input; nothing is stored. A policy that is not allowed is an answer, not an error. */
     @Post('validate')
     @HttpCode(200)
     @UseGuards(PolicyTemplateReaderGuard)
-    validate(@Req() req: Request, @Body(JsonObjectBodyPipe) body: string): Promise<Record<string, unknown>> {
+    validate(@Req() req: Request, @Query() query: Record<string, unknown>, @Body(JsonObjectBodyPipe) body: string): Promise<Record<string, unknown>> {
         if (body.length > MAX_VALIDATION_CHARS) {
             throw new DomainError(`The validation is too long (at most ${MAX_VALIDATION_CHARS} characters)`, 413);
         }
-        return this.validation.validate(req, parseRequest(policyValidationForm, JSON.parse(body), 'Validation failed'));
+        return this.validation.validate(req, parseRequest(policyValidationForm, JSON.parse(body), 'Validation failed'), this.localOf(query));
     }
 
     @Get(':id')
     @UseGuards(PolicyTemplateReaderGuard)
-    get(@Req() req: Request, @Param('id') id: string): Promise<PolicyTemplateView> {
-        return this.policies.get(this.callerOf(req), id);
+    get(@Req() req: Request, @Param('id') id: string, @Query() query: Record<string, unknown>): Promise<PolicyTemplateView> {
+        return this.policies.get(this.callerOf(req), id, this.localOf(query));
     }
 
     @Post()
@@ -96,6 +97,10 @@ export class PolicyTemplateController {
     @All(['', '{*path}'])
     closed(): never {
         throw new NotFoundError('Not found');
+    }
+
+    private localOf(query: Record<string, unknown>): boolean {
+        return parseRequest(localQuery, query, 'Validation failed').local;
     }
 
     private formOf(body: string): PolicyTemplateForm {

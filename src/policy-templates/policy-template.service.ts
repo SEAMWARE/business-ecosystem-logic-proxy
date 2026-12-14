@@ -39,7 +39,7 @@ export class PolicyTemplateService {
         if (query.offset % query.limit !== 0) {
             throw new DomainError('offset has to be a multiple of limit', 400);
         }
-        const remote = await this.remotes.of(caller.req);
+        const remote = await this.remoteOf(caller, query.local);
         const page = query.offset / query.limit;
         const found = await this.contractManager.listTemplates(page, query.limit, remote);
         const next = found.length === query.limit ? await this.contractManager.listTemplates(page + 1, query.limit, remote) : [];
@@ -49,8 +49,13 @@ export class PolicyTemplateService {
         );
     }
 
-    async get(caller: PolicyCaller, id: string): Promise<PolicyTemplateView> {
-        return viewOf(await this.contractManager.getTemplate(id, await this.remotes.of(caller.req)), caller.admin);
+    async get(caller: PolicyCaller, id: string, local = false): Promise<PolicyTemplateView> {
+        return viewOf(await this.contractManager.getTemplate(id, await this.remoteOf(caller, local)), caller.admin);
+    }
+
+    /** The remote contract management of the caller's organisation, unless it is asked for what this contract manager has. */
+    private remoteOf(caller: PolicyCaller, local: boolean): Promise<RemoteContractManager | undefined> {
+        return local ? Promise.resolve(undefined) : this.remotes.of(caller.req);
     }
 
     async create(caller: PolicyCaller, form: PolicyTemplateForm): Promise<PolicyTemplateView> {

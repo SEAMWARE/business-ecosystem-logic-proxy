@@ -123,6 +123,17 @@ describe('/policyTemplates', () => {
             expect(contractManager.getTemplate).not.toHaveBeenCalled();
         });
 
+        it('give the mappings and validate at this contract manager when `local` is asked, whatever remote the organisation has', async () => {
+            remotes.of.mockResolvedValue(REMOTE);
+            contractManager.getMappings.mockResolvedValue({});
+            contractManager.validate.mockResolvedValue({ allow: false });
+            await call('GET', '/mappings?local=true');
+            await call('POST', '/validate?local=true', AS_SELLER, VALIDATION);
+            expect(contractManager.getMappings).toHaveBeenCalledWith(undefined);
+            expect(contractManager.validate).toHaveBeenCalledWith(VALIDATION, undefined);
+            expect(remotes.of).not.toHaveBeenCalled();
+        });
+
         it('validate a policy and answer what the contract manager says, also when it is not allowed (200)', async () => {
             contractManager.validate.mockResolvedValue({ allow: false, explanation: ['no permission matches'] });
             const res = await call('POST', '/validate', AS_SELLER, VALIDATION);
@@ -210,6 +221,21 @@ describe('/policyTemplates', () => {
             await call('GET', '/a');
             expect(contractManager.listTemplates).toHaveBeenCalledWith(0, 20, REMOTE);
             expect(contractManager.getTemplate).toHaveBeenCalledWith('a', REMOTE);
+        });
+
+        it('leaves the remote out when `local` asks for what this contract manager has', async () => {
+            remotes.of.mockResolvedValue(REMOTE);
+            contractManager.listTemplates.mockResolvedValue([]);
+            contractManager.getTemplate.mockResolvedValue(template('a'));
+            await call('GET', '?local=true');
+            await call('GET', '/a?local=true');
+            expect(contractManager.listTemplates).toHaveBeenCalledWith(0, 20, undefined);
+            expect(contractManager.getTemplate).toHaveBeenCalledWith('a', undefined);
+            expect(remotes.of).not.toHaveBeenCalled();
+        });
+
+        it('refuses a `local` that is not true or false', async () => {
+            expect((await call('GET', '?local=maybe')).status).toBe(400);
         });
 
         it('tells the client what is its fault (404) and not what is the contract manager’s', async () => {
