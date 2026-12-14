@@ -34,6 +34,25 @@ export interface CmTemplateBody {
     placeholders: Record<string, unknown>[];
 }
 
+/** What the PAP evaluates a policy against: an HTTP request or a JSON payload (one of them), as its `/validate` takes it. */
+export interface CmValidation {
+    policy: Record<string, unknown>;
+    testRequest?: Record<string, unknown> | undefined;
+    jsonInput?: Record<string, unknown> | undefined;
+    additionalContexts?: Record<string, unknown>[] | undefined;
+}
+
+/** A policy that is not allowed is a normal answer, with its explanation. */
+export const cmValidationResult = z.looseObject({
+    allow: z.boolean().optional(),
+    explanation: z.array(z.string()).optional()
+});
+export type CmValidationResult = z.infer<typeof cmValidationResult>;
+
+/** What a policy can use at the PAP (the actions, operators, operands…), as the PAP says it: the editor reads it as it is. */
+export const cmMappings = z.looseObject({});
+export type CmMappings = z.infer<typeof cmMappings>;
+
 interface Call {
     method: 'GET' | 'POST' | 'PUT' | 'DELETE';
     path: string;
@@ -45,7 +64,7 @@ interface Call {
 // What the contract manager can tell a client that is its fault; anything else is its own (or its PAP's), and the client is told it is a 502
 const CLIENT_STATUSES = [400, 404];
 
-/** Where the contract manager has what it does at its PAP: the templates, and later the mappings and the validation. */
+/** Where the contract manager has what it does at its PAP: the templates, the mappings and the validation. */
 const PAP = '/pap';
 
 const encode = (segment: string): string => encodeURIComponent(segment);
@@ -88,10 +107,24 @@ export class ContractManagerClient {
         await this.call({ method: 'DELETE', path: `${PAP}/template/${encode(id)}`, remote });
     }
 
-    private parse<T>(schema: z.ZodType<T>, answer: unknown): T {
+    /** What a policy can use at the PAP, which is the remote contract management's when it is given. */
+    async getMappings(remote?: RemoteContractManager): Promise<CmMappings> {
+        return this.parse(cmMappings, await this.call({ method: 'GET', path: `${PAP}/mappings`, remote }), 'mappings');
+    }
+
+    /** Evaluates the policy at the PAP (the remote's, when it is given); nothing is stored. The policy and its input are not logged. */
+    async validate(validation: CmValidation, remote?: RemoteContractManager): Promise<CmValidationResult> {
+        return this.parse(
+            cmValidationResult,
+            await this.call({ method: 'POST', path: `${PAP}/validate`, body: { validation }, remote }),
+            'validation'
+        );
+    }
+
+    private parse<T>(schema: z.ZodType<T>, answer: unknown, what = 'template'): T {
         const parsed = schema.safeParse(answer);
         if (!parsed.success) {
-            this.logger.error('The contract manager answered something that is not a template');
+            this.logger.error(`The contract manager answered something that is not a ${what}`);
             throw new BadGatewayError('The contract manager answered something that cannot be understood');
         }
         return parsed.data;

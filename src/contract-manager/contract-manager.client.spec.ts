@@ -49,6 +49,7 @@ describe('ContractManagerClient', () => {
     it('asks for the remote in the query of a read, repeating the scope', async () => {
         answer = { status: 200, body: [] };
         await client.listTemplates(0, 20, REMOTE);
+        answer = { status: 200, body: TEMPLATE };
         await client.getTemplate('a/b', REMOTE);
         const first = new URL(`http://x${seen[0]?.url}`);
         expect(first.searchParams.get('cmAddress')).toBe(REMOTE.address);
@@ -66,6 +67,26 @@ describe('ContractManagerClient', () => {
         expect(seen[0]).toMatchObject({ method: 'POST', url: '/pap/template', body: { template: body, contractManagement: REMOTE } });
         expect(seen[1]).toMatchObject({ method: 'PUT', url: '/pap/template/t1', body: { template: body, contractManagement: REMOTE } });
         expect(seen[2]).toMatchObject({ method: 'DELETE', url: '/pap/template/t1', body: { contractManagement: REMOTE } });
+    });
+
+    it('reads the mappings at its own PAP, or at the remote asked for in the query', async () => {
+        answer = { status: 200, body: { actions: [{ name: 'odrl:read' }] } };
+        expect(await client.getMappings()).toEqual({ actions: [{ name: 'odrl:read' }] });
+        expect(seen[0]).toMatchObject({ method: 'GET', url: '/pap/mappings' });
+        await client.getMappings(REMOTE);
+        const remote = new URL(`http://x${seen[1]?.url}`);
+        expect(remote.pathname).toBe('/pap/mappings');
+        expect(remote.searchParams.get('cmAddress')).toBe(REMOTE.address);
+        expect(remote.searchParams.getAll('cmScope')).toEqual(['a', 'b']);
+    });
+
+    it('validates with the policy under `validation`, and the remote next to it', async () => {
+        answer = { status: 200, body: { allow: false, explanation: ['no'] } };
+        const validation = { policy: { a: 1 }, jsonInput: { payload: { b: 2 } } };
+        expect(await client.validate(validation)).toEqual({ allow: false, explanation: ['no'] });
+        expect(seen[0]).toMatchObject({ method: 'POST', url: '/pap/validate', body: { validation } });
+        await client.validate(validation, REMOTE);
+        expect(seen[1]?.body).toEqual({ validation, contractManagement: REMOTE });
     });
 
     it('sends no body to remove at its own PAP', async () => {
