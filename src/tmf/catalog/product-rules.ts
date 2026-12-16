@@ -81,6 +81,21 @@ export const removedCharacteristicIds = (current: Json, changes: Json): string[]
     );
 };
 
+/** The characteristics that say who may get the product and with what: once the product is published, they are not changed. */
+const LOCKED_VALUE_TYPES = ['authorizationPolicy', 'credentialsConfiguration'];
+/** Whether the changes send a different access policy or credentials configuration than the product has; nothing is changed when they send no characteristics. */
+export const changesLockedCharacteristics = (current: Json, changes: Json): boolean => {
+    if (!Array.isArray(changes['productSpecCharacteristic'])) {
+        return false;
+    }
+    const lockedIn = (product: Json): unknown[] =>
+        LOCKED_VALUE_TYPES.map((type) =>
+            listOf(product['productSpecCharacteristic'])
+                .filter((characteristic) => isRecord(characteristic) && characteristic['valueType'] === type)
+                .flatMap((characteristic) => listOf((characteristic as Json)['productSpecCharacteristicValue']).map((one) => (isRecord(one) ? one['value'] : undefined)))
+        );
+    return !isDeepStrictEqual(lockedIn(current), lockedIn(changes));
+};
 /**
  * Sets the destination of what the product installs, in the characteristics the seller sends: whatever they say about it is dropped, and
  * `local` is put when the access policy names files of the file service, which this marketplace serves, so that its own PAP is the one that
