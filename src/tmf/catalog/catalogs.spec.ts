@@ -20,7 +20,14 @@ const API = '/tmf-api/productCatalogManagement/v4';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const SELLER = { id: 'p-shop', role: 'Seller' };
 const catalog = (extra: object = {}) =>
-    JSON.stringify({ id: 'cat-1', name: 'Mine', lifecycleStatus: 'Active', relatedParty: [SELLER], category: [{ id: 'c-1', name: 'Mine' }], ...extra });
+    JSON.stringify({
+        id: 'cat-1',
+        name: 'Mine',
+        lifecycleStatus: 'Active',
+        relatedParty: [SELLER],
+        category: [{ id: 'c-1', name: 'Mine' }],
+        ...extra
+    });
 
 interface Reply {
     status: number;
@@ -45,7 +52,10 @@ let catalogWrite: Reply;
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -85,8 +95,18 @@ beforeEach(() => {
 
 const writes = () => seen.filter((request) => request.method !== 'GET');
 const send = (method: string, path: string, headers: Record<string, string>, body?: object) =>
-    fetch(`${url}${path}`, { method, headers: { ...JSON_HEADERS, ...headers }, body: body === undefined ? null : JSON.stringify(body) });
-const make = (extra: object = {}) => ({ name: 'Mine', description: 'Shop', lifecycleStatus: 'Active', relatedParty: [SELLER], ...extra });
+    fetch(`${url}${path}`, {
+        method,
+        headers: { ...JSON_HEADERS, ...headers },
+        body: body === undefined ? null : JSON.stringify(body)
+    });
+const make = (extra: object = {}) => ({
+    name: 'Mine',
+    description: 'Shop',
+    lifecycleStatus: 'Active',
+    relatedParty: [SELLER],
+    ...extra
+});
 
 describe('reading a catalog', () => {
     it('gives a launched catalog to anybody, and a draft only to its owner', async () => {
@@ -121,7 +141,9 @@ describe('listing the catalogs', () => {
 
     it('gives the launched catalogs of a seller as the API pages them', async () => {
         same = { status: 200, body: `[${catalog({ lifecycleStatus: 'Launched' })}]` };
-        const response = await fetch(`${url}/catalog/catalog?limit=5&offset=0&lifecycleStatus=Launched&relatedParty.id=p-shop`);
+        const response = await fetch(
+            `${url}/catalog/catalog?limit=5&offset=0&lifecycleStatus=Launched&relatedParty.id=p-shop`
+        );
         expect(response.status).toBe(200);
         expect(seen).toHaveLength(1);
     });
@@ -135,7 +157,10 @@ describe('listing the catalogs', () => {
         const drafts = `/catalog/catalog?lifecycleStatus=Active,Launched&relatedParty.id=p-shop`;
         expect((await fetch(`${url}${drafts}`)).status).toBe(403);
         expect((await fetch(`${url}/catalog/catalog?relatedParty.id=p-shop`, { headers: AS_SELLER })).status).toBe(200);
-        expect((await fetch(`${url}/catalog/catalog?lifecycleStatus=Active&relatedParty.id=other`, { headers: AS_SELLER })).status).toBe(403);
+        expect(
+            (await fetch(`${url}/catalog/catalog?lifecycleStatus=Active&relatedParty.id=other`, { headers: AS_SELLER }))
+                .status
+        ).toBe(403);
         expect((await fetch(`${url}/catalog/catalog`)).status).toBe(403);
         expect(seen).toHaveLength(1);
     });
@@ -157,14 +182,30 @@ describe('creating a catalog', () => {
         expect(response.status).toBe(201);
         const [category, created] = writes();
         expect(category?.path).toBe(`${API}/category`);
-        expect(JSON.parse(category?.body ?? '{}')).toMatchObject({ isRoot: true, name: 'Mine', lifecycleStatus: 'Launched' });
-        expect(JSON.parse(created?.body ?? '{}')).toMatchObject({ name: 'Mine', category: [{ id: 'c-new', href: 'c-new', name: 'Mine' }] });
+        expect(JSON.parse(category?.body ?? '{}')).toMatchObject({
+            isRoot: true,
+            name: 'Mine',
+            lifecycleStatus: 'Launched'
+        });
+        expect(JSON.parse(created?.body ?? '{}')).toMatchObject({
+            name: 'Mine',
+            category: [{ id: 'c-new', href: 'c-new', name: 'Mine' }]
+        });
         expect(JSON.parse(created?.body ?? '{}').validFor.startDateTime).toBeTruthy();
     });
 
     it('is only for a seller who is the owner', async () => {
         expect((await send('POST', '/catalog/catalog', LOGGED_IN, make())).status).toBe(403);
-        expect((await send('POST', '/catalog/catalog', AS_SELLER, make({ relatedParty: [{ id: 'p-other', role: 'Seller' }] }))).status).toBe(403);
+        expect(
+            (
+                await send(
+                    'POST',
+                    '/catalog/catalog',
+                    AS_SELLER,
+                    make({ relatedParty: [{ id: 'p-other', role: 'Seller' }] })
+                )
+            ).status
+        ).toBe(403);
         expect(seen).toEqual([]);
     });
 
@@ -195,7 +236,10 @@ describe('creating a catalog', () => {
 
 describe('changing a catalog', () => {
     it('changes the description and the status of its own catalog', async () => {
-        const response = await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { description: 'New', lifecycleStatus: 'Launched' });
+        const response = await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, {
+            description: 'New',
+            lifecycleStatus: 'Launched'
+        });
         expect(response.status).toBe(201);
         expect(writes()).toHaveLength(1);
         expect(JSON.parse(writes()[0]?.body ?? '{}')).toEqual({ description: 'New', lifecycleStatus: 'Launched' });
@@ -208,9 +252,19 @@ describe('changing a catalog', () => {
     });
 
     it('does not take other categories nor another owner', async () => {
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { category: [{ id: 'c-2' }] })).status).toBe(409);
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { relatedParty: [{ id: 'p-other', role: 'Seller' }] })).status).toBe(409);
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { category: [{ id: 'c-1' }] })).status).toBe(201);
+        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { category: [{ id: 'c-2' }] })).status).toBe(
+            409
+        );
+        expect(
+            (
+                await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, {
+                    relatedParty: [{ id: 'p-other', role: 'Seller' }]
+                })
+            ).status
+        ).toBe(409);
+        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { category: [{ id: 'c-1' }] })).status).toBe(
+            201
+        );
     });
 
     it('takes a new name that is free, and not one that another catalog has', async () => {
@@ -222,11 +276,19 @@ describe('changing a catalog', () => {
     it('waits to retire until the offerings of the catalog are retired', async () => {
         current = { status: 200, body: catalog({ lifecycleStatus: 'Launched' }) };
         offerings = { status: 200, body: JSON.stringify([{ id: 'o-1', lifecycleStatus: 'Launched' }]) };
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(409);
-        expect(seen.some((request) => request.path === `${API}/productOffering` && request.search.includes('category.id=c-1'))).toBe(true);
+        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(
+            409
+        );
+        expect(
+            seen.some(
+                (request) => request.path === `${API}/productOffering` && request.search.includes('category.id=c-1')
+            )
+        ).toBe(true);
         expect(writes()).toEqual([]);
         offerings = { status: 200, body: JSON.stringify([{ id: 'o-1', lifecycleStatus: 'Retired' }]) };
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(201);
+        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(
+            201
+        );
     });
 });
 
@@ -245,8 +307,43 @@ describe('what the platform keeps', () => {
         onTestFinished(() => defaults.set('', {}));
 
         expect((await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER)).status).toBe(403);
-        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(403);
+        expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { lifecycleStatus: 'Retired' })).status).toBe(
+            403
+        );
         expect((await send('PATCH', '/catalog/catalog/cat-1', AS_SELLER, { catalogType: 'other' })).status).toBe(403);
+        expect(writes()).toEqual([]);
+    });
+});
+
+describe('deleting a draft catalog', () => {
+    const target = (request: Seen | undefined) => `${request?.method} ${request?.path.split('/').slice(-2).join('/')}`;
+
+    it('takes it away for good, with the root category that was made with it', async () => {
+        categoryWrite = { status: 200, body: JSON.stringify({ id: 'c-1', isRoot: true, relatedParty: [SELLER] }) };
+        offerings = { status: 200, body: '[]' };
+        expect((await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER)).status).toBe(200);
+        expect(writes().map(target)).toEqual(['DELETE catalog/cat-1', 'DELETE category/c-1']);
+    });
+
+    it('leaves the categories that are not the root one of the seller', async () => {
+        offerings = { status: 200, body: '[]' };
+        categoryWrite = { status: 200, body: JSON.stringify({ id: 'c-1', isRoot: false, relatedParty: [SELLER] }) };
+        expect((await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER)).status).toBe(200);
+        categoryWrite = {
+            status: 200,
+            body: JSON.stringify({ id: 'c-1', isRoot: true, relatedParty: [{ id: 'p-other', role: 'Seller' }] })
+        };
+        expect((await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER)).status).toBe(200);
+        expect(writes().map(target)).toEqual(['DELETE catalog/cat-1', 'DELETE catalog/cat-1']);
+    });
+
+    it('is refused while an offering is in its categories, and for who does not own it', async () => {
+        offerings = { status: 200, body: JSON.stringify([{ id: 'o-1', lifecycleStatus: 'Retired' }]) };
+        const refused = await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER);
+        expect(refused.status).toBe(409);
+        expect(((await refused.json()) as { error: string }).error).toContain('used by offerings');
+        current = { status: 200, body: catalog({ relatedParty: [{ id: 'p-other', role: 'Seller' }] }) };
+        expect((await send('DELETE', '/catalog/catalog/cat-1', AS_SELLER)).status).toBe(403);
         expect(writes()).toEqual([]);
     });
 });

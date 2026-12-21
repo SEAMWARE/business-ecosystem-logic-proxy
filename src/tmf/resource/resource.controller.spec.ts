@@ -39,6 +39,7 @@ let seen: Seen[];
 let current: Reply;
 let written: Reply;
 let productSpecs: (offset: number) => Reply;
+let serviceSpecs: Reply;
 
 beforeAll(async () => {
     await upstream.start();
@@ -65,6 +66,7 @@ beforeEach(() => {
     current = { status: 200, body: spec() };
     written = { status: 200, body: spec({ name: 'Changed' }) };
     productSpecs = () => ({ status: 200, body: '[]' });
+    serviceSpecs = { status: 200, body: '[]' };
     upstream.answer((res) => {
         const request = upstream.seen as Seen;
         // The charging backend checks the specification and is told about it: it accepts everything, and is not one of the calls to the catalog
@@ -76,6 +78,8 @@ beforeEach(() => {
         let reply = written;
         if (request.url?.startsWith(PRODUCT_SPECS) === true) {
             reply = productSpecs(Number(new URL(`http://x${request.url}`).searchParams.get('offset')));
+        } else if (request.url?.includes('/serviceSpecification') === true && request.method === 'GET') {
+            reply = serviceSpecs;
         } else if (request.method === 'GET') {
             reply = current;
         }
@@ -490,6 +494,36 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
     it('is private', async () => {
         expect((await patch('{}', JSON_HEADERS)).status).toBe(401);
         expect(seen).toEqual([]);
+    });
+});
+
+describe('DELETE of a draft /resource/resourceSpecification/:id', () => {
+    const remove = (headers: Record<string, string> = AS_SELLER) =>
+        call('/resource/resourceSpecification/r-1', { method: 'DELETE', headers });
+
+    it('takes the draft away for good when no product specification or service specification uses it', async () => {
+        const res = await remove();
+
+        expect(res.status).toBe(200);
+        expect(methods()).toEqual(['GET', 'GET', 'GET', 'DELETE']);
+        expect(seen[3]).toMatchObject({ method: 'DELETE', url: `${SPEC_API}/r-1` });
+    });
+
+    it('is refused when either of them uses it, whatever state it is in', async () => {
+        productSpecs = () => ({ status: 200, body: '[{"id":"ps-1"}]' });
+        expect((await remove()).status).toBe(409);
+        productSpecs = () => ({ status: 200, body: '[]' });
+        serviceSpecs = { status: 200, body: '[{"id":"s-1"}]' };
+        const refused = await remove();
+        expect(refused.status).toBe(409);
+        expect(JSON.stringify(await refused.json())).toContain('service specs');
+        expect(methods()).not.toContain('DELETE');
+    });
+
+    it('is refused when the references cannot be read, because it could leave them pointing at nothing', async () => {
+        serviceSpecs = { status: 500, body: '{}' };
+        expect((await remove()).status).toBe(502);
+        expect(methods()).not.toContain('DELETE');
     });
 });
 
