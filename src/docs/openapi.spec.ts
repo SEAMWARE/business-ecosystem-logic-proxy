@@ -787,7 +787,7 @@ describe('responses against docs/openapi.yaml', () => {
                                   tmforum.json(
                                       res,
                                       200,
-                                      tmforum.seen?.url?.includes(dependents) === true ? '[]' : owned
+                                      tmforum.seen?.url?.includes(dependents) === true ? '[]' : launched
                                   )
                               )
                       },
@@ -1299,7 +1299,27 @@ describe('responses against docs/openapi.yaml', () => {
                 offering().replace('Active', 'Retired'),
                 AS_SELLER
             ),
-            refused('delete', offeringId, '502', `${offerings}/o-1`, undefined, 'not json', AS_SELLER)
+            refused('delete', offeringId, '502', `${offerings}/o-1`, undefined, 'not json', AS_SELLER),
+            // Whether an offering can be launched
+            ok('200', 'get', '/offering/{id}/launch', '/offering/o-1/launch', undefined, AS_SELLER),
+            {
+                method: 'get',
+                path: '/offering/{id}/launch',
+                status: '400',
+                url: '/offering/a%20b/launch',
+                headers: AS_SELLER,
+                arrange: () => undefined
+            },
+            { method: 'get', path: '/offering/{id}/launch', status: '401', url: '/offering/o-1/launch', arrange: () => undefined },
+            ok('403', 'get', '/offering/{id}/launch', '/offering/o-1/launch', undefined, AS_ORGANISATION),
+            {
+                method: 'get',
+                path: '/offering/{id}/launch',
+                status: '404',
+                url: '/offering/o-1/launch',
+                headers: AS_SELLER,
+                arrange: () => tmforum.answer((res) => tmforum.json(res, 404, '{"error":"Not found"}'))
+            }
         ];
     };
 

@@ -2582,6 +2582,100 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Compliance server unreachable
+  /compliance/certificate/{specId}:
+    get:
+      tags: [compliance]
+      operationId: getComplianceCertificateStatus
+      summary: Whether the compliance certificate of a product is being made
+      description: |
+        Only while the compliance is on (`compliance.enabled`; otherwise 404), and only for the seller of the product. A request for the certificate is kept until the certificate is uploaded, the request fails or an administrator cancels it, and while it is kept another one for the same product is refused. This tells whether there is one and since when.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: specId
+          in: path
+          required: true
+          description: 'Identifier of the product specification: letters, digits and the marks : . _ -, up to 200 characters.'
+          schema:
+            type: string
+            pattern: '^(?!\.+$)[A-Za-z0-9:._-]{1,200}$'
+      responses:
+        '200':
+          description: Whether a request for the certificate is in progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [specId, inProgress]
+                properties:
+                  specId:
+                    type: string
+                  inProgress:
+                    type: boolean
+                  requestedAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The caller is not the seller of the product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: You are not the seller of the product specification
+        '404':
+          description: The product does not exist, or the compliance is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: The product specification does not exist
+    delete:
+      tags: [compliance]
+      operationId: cancelComplianceCertificate
+      summary: Cancel the request for the compliance certificate of a product
+      description: |
+        Only an administrator, and only while the compliance is on (`compliance.enabled`; otherwise 404). It removes what is kept of the request, so that the seller can ask again. It is also what the deletion of a draft product specification does. Without a request in progress there is nothing to remove and it still answers 204.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: specId
+          in: path
+          required: true
+          description: 'Identifier of the product specification: letters, digits and the marks : . _ -, up to 200 characters.'
+          schema:
+            type: string
+            pattern: '^(?!\.+$)[A-Za-z0-9:._-]{1,200}$'
+      responses:
+        '204':
+          description: The request is cancelled.
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The caller is not an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: You are not allowed to access this resource
+        '404':
+          description: The compliance is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
   /admin/uploadcertificate/{specId}:
     patch:
       tags: [compliance]
@@ -7579,6 +7673,51 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/UpstreamUnreachable'
+  /offering/{id}/launch:
+    get:
+      tags: [catalog]
+      operationId: checkOfferingLaunch
+      summary: Whether an offering can be launched
+      description: |
+        Only the seller who owns the offering. It says whether the offering meets what is asked to launch it and, when it does not, a code for each requirement that is not met, so that the portal can tell the seller everything that is missing at once (a refused launch answers the same codes as `errors`). While the launch requirements are off, any offering can be launched. The answer is not kept by any cache.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Whether the offering can be launched, and what stops it.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [canBeLaunched, errors]
+                properties:
+                  canBeLaunched:
+                    type: boolean
+                  errors:
+                    type: array
+                    items:
+                      type: string
+              example:
+                canBeLaunched: false
+                errors: [missingComplianceCredential]
+        '400':
+          $ref: '#/components/responses/InvalidId'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
   /catalog/productOffering:
     get:
       tags: [catalog]
