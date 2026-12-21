@@ -59,6 +59,6 @@ export class MongoPlatformRecords extends PlatformRecords {
     }
 
     async ensureUniqueIds(collection: PlatformCollection): Promise<void> {
-        await (await this.collection(collection)).createIndex({ id: 1 }, { unique: true });
+        await (await this.collection(collection)).createIndexes([{ key: { id: 1 }, unique: true }]);
     }
 }
