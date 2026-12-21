@@ -1,11 +1,11 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PortalFallbackFilter, servePortal } from './portal-static';
+import { PORTAL_DIR, PortalFallbackFilter, portalDir, servePortal } from './portal-static';
 
 @Controller('api')
 class ApiController {
@@ -63,5 +63,18 @@ describe('the portal', () => {
 
     it('leaves the routes of the API as they are', async () => {
         expect(await (await fetch(`${url}/api`, { headers: asBrowser })).json()).toEqual({ from: 'api' });
+    });
+});
+
+describe('where the portal is by default', () => {
+    it('is the package of the compiled portal in node_modules, with its page', () => {
+        expect(PORTAL_DIR).toContain(join('node_modules', '@seamware', 'bae-frontend'));
+        expect(existsSync(join(PORTAL_DIR, 'index.html'))).toBe(true);
+    });
+
+    it('is the one that web.staticFiles names when it is set, and a relative one is read from the working directory', () => {
+        expect(portalDir('')).toBe(PORTAL_DIR);
+        expect(portalDir('/srv/portal')).toBe('/srv/portal');
+        expect(portalDir('build/portal')).toBe(join(process.cwd(), 'build', 'portal'));
     });
 });

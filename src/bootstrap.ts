@@ -5,7 +5,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { ErrorFilter } from './common/error.filter';
 import { QuietNestLogger } from './logging/quiet-nest-logger';
-import { PortalFallbackFilter } from './portal/portal-static';
+import { PortalFallbackFilter, portalDirOf } from './portal/portal-static';
 
 // bodyParser is off: each route reads the body as the text it needs. abortOnError is off so a failed start
 // reaches start(), which logs it, instead of Nest aborting the process without a trace
@@ -19,6 +19,6 @@ export const createApp = async (rootModule: new () => object = AppModule, httpsO
     app.set('query parser', 'extended');
     app.disable('x-powered-by');
     app.useLogger(new QuietNestLogger(app.get(Logger)));
-    app.useGlobalFilters(new ErrorFilter(), new PortalFallbackFilter());
+    app.useGlobalFilters(new ErrorFilter(), new PortalFallbackFilter(portalDirOf(app)));
     return app;
 };

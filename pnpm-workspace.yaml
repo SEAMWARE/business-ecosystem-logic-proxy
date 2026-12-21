@@ -2,3 +2,5 @@ allowBuilds:
   '@swc/core': false
   core-js: false
   mongodb-memory-server: false
+minimumReleaseAgeExclude:
+  - '@seamware/bae-frontend@1.0.0-rc.1 || 5.0.0'

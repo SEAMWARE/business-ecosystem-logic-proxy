@@ -2,17 +2,44 @@ import { Catch, NotFoundException, type ArgumentsHost, type ExceptionFilter } fr
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { AppConfigService } from '../config/app-config.service';
 
-/** Where the compiled portal is: `portal/bae-frontend` at the root of the project, which is above `src` and above `dist`. */
-export const PORTAL_DIR = join(__dirname, '..', '..', 'portal', 'bae-frontend');
+const PORTAL_PACKAGE = '@seamware/bae-frontend';
+
+/** Where the compiled portal is: the root of the `@seamware/bae-frontend` package, which is the build of the portal. It is nowhere when the package is not installed. */
+const portalPackageDir = (): string | undefined => {
+    try {
+        return dirname(createRequire(__filename).resolve(`${PORTAL_PACKAGE}/package.json`));
+    } catch {
+        return undefined;
+    }
+};
+
+export const PORTAL_DIR: string = portalPackageDir() ?? join(__dirname, '..', '..', 'node_modules', PORTAL_PACKAGE);
+
+/** The directory of the portal: the one that `web.staticFiles` names, or the package when it is empty. */
+export const portalDir = (staticFiles = ''): string => (staticFiles === '' ? PORTAL_DIR : resolve(staticFiles));
+
+/** The directory of the portal of an application; one without the configuration (a test) has the package's. */
+export const portalDirOf = (app: NestExpressApplication): string => {
+    try {
+        return portalDir(app.get(AppConfigService, { strict: false }).web.staticFiles);
+    } catch {
+        return PORTAL_DIR;
+    }
+};
+
+/** Whether the directory has the page of the portal, which is what is served when it is there. */
+export const hasPortal = (dir: string): boolean => existsSync(join(dir, 'index.html'));
 
 const escapeHtml = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Serves the files of the portal. It goes after the security headers, so they are on the files too. */
-export const servePortal = (app: NestExpressApplication, dir: string = PORTAL_DIR): void => {
-    if (existsSync(join(dir, 'index.html'))) {
+export const servePortal = (app: NestExpressApplication, dir: string = portalDirOf(app)): void => {
+    if (hasPortal(dir)) {
         app.useStaticAssets(dir, { index: ['index.html'] });
     }
 };

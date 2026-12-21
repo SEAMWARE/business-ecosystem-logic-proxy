@@ -1,7 +1,7 @@
 # Architecture
 
 The proxy is a NestJS application on Express 5. It serves the APIs of the portal, authenticates the callers, and serves
-the compiled portal (`portal/bae-frontend`).
+the compiled portal (the `@seamware/bae-frontend` package).
 
 This page explains how a request moves through the application and why the structure is built to refuse by default. To
 add an API, see [How to add a TMF API](how-to/add-a-tmf-api.md).

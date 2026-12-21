@@ -44,7 +44,7 @@ The Business Ecosystem Logic Proxy is installed as part of the Business API Ecos
 
 # Customizing the Marketplace Theme
 
-The web portal served by the Logic Proxy (`portal/bae-frontend`) is the compiled build of the
+The web portal served by the Logic Proxy (the `@seamware/bae-frontend` package, in `node_modules`) is the compiled build of the
 [BAE Frontend](https://github.com/Ficodes/BAE-Frontend). If you want to create your own theme for the
 Marketplace (colors, logos, navigation links, texts, etc.), refer to the BAE Frontend repository: its
 README explains how to create a new theme and how to build a Logic Proxy image that includes it.

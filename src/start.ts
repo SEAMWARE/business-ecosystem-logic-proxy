@@ -5,7 +5,7 @@ import { createApp } from './bootstrap';
 import { loadAppConfig } from './config/config.loader';
 import { envNameFor, type LegacyVariable } from './config/legacy-env';
 import type { AppConfig } from './config/config.schema';
-import { servePortal } from './portal/portal-static';
+import { hasPortal, portalDirOf, servePortal } from './portal/portal-static';
 import { buildHttpsOptions } from './https/https-options';
 import { configureSecurity } from './security/configure-security';
 import { buildLoggerOptions } from './logging/pino-options';
@@ -55,7 +55,11 @@ export const start = async (options: StartOptions): Promise<RunningServer> => {
         server.keepAliveTimeout = config.http.keepAliveTimeoutMs;
         server.headersTimeout = Math.max(DEFAULT_HEADERS_TIMEOUT_MS, config.http.keepAliveTimeoutMs + HEADERS_MARGIN_MS);
         configureSecurity(app, config);
-        servePortal(app);
+        const portal = portalDirOf(app);
+        if (!hasPortal(portal)) {
+            logger.warn({ dir: portal }, 'There is no portal to serve: the directory has no index.html');
+        }
+        servePortal(app, portal);
         app.set('trust proxy', config.http.trustedProxies.length === 0 ? false : config.http.trustedProxies);
         await (config.app.host === undefined ? app.listen(config.app.port) : app.listen(config.app.port, config.app.host));
         logger.info({ port: config.app.port }, 'Server listening');

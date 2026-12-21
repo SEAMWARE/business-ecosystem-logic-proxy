@@ -133,6 +133,10 @@ export class AppConfigService {
         return this.value.stats;
     }
 
+    get web(): AppConfig['web'] {
+        return this.value.web;
+    }
+
     get health(): AppConfig['health'] {
         return this.value.health;
     }

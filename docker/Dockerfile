@@ -39,7 +39,6 @@ COPY --from=dependencies /opt/business-ecosystem-logic-proxy/node_modules ./node
 COPY --from=build /opt/business-ecosystem-logic-proxy/dist ./dist
 COPY package.json ./
 COPY config ./config
-COPY portal ./portal
 
 ENV NODE_ENV=production
 

@@ -466,6 +466,10 @@ export const ConfigSchema = z
             theme: z.string(),
             extra: z.record(z.string(), z.unknown())
         }),
+        // Where the files of the web portal are read from: a directory with its `index.html`. Empty, they come from the `@seamware/bae-frontend` package
+        web: z.object({
+            staticFiles: z.string()
+        }),
         stats: z.object({
             ttlMs: z.coerce.number().int().positive(),
             retryDelayMs: z.coerce.number().int().positive(),

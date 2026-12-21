@@ -215,6 +215,9 @@ portal:
   theme: ""
   extra: {}
 
+web:
+  staticFiles: ""
+
 stats:
   ttlMs: 86400000
   retryDelayMs: 600000
