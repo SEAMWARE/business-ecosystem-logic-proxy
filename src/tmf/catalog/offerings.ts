@@ -11,7 +11,12 @@ import { ChargingAssets } from '../charging-assets';
 import { AS_JSON, PRIVATE } from '../http-options';
 import { callerParty, isRecord, isRelatedAs } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
-import { isRetired, isValidStatusTransition, sameRelatedParties, validateNameAndDescription } from '../specification/specification-rules';
+import {
+    isRetired,
+    isValidStatusTransition,
+    sameRelatedParties,
+    validateNameAndDescription
+} from '../specification/specification-rules';
 import { parseJson } from '../specification/specifications';
 import type { UpstreamResponse } from '../../http-client/upstream-client';
 import { MarketplaceSearch } from '../marketplace-search';
@@ -37,15 +42,36 @@ const IDS = /^[A-Za-z0-9:._-]{1,200}(,[A-Za-z0-9:._-]{1,200}){0,99}$/;
 const offeringsQuery = z.strictObject({
     ...pagination,
     ...sorting(),
-    lifecycleStatus: z.string().regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/).optional(),
-    isBundle: z.string().regex(/^(true|false)$/).optional(),
-    'category.id': z.string().regex(/^[^&;#=]{1,500}$/).optional(),
-    'name*': z.string().regex(/^[^&;#]{1,300}$/).optional(),
-    keyword: z.string().regex(/^[^&;#]{1,200}$/).optional(),
+    lifecycleStatus: z
+        .string()
+        .regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/)
+        .optional(),
+    isBundle: z
+        .string()
+        .regex(/^(true|false)$/)
+        .optional(),
+    'category.id': z
+        .string()
+        .regex(/^[^&;#=]{1,500}$/)
+        .optional(),
+    'name*': z
+        .string()
+        .regex(/^[^&;#]{1,300}$/)
+        .optional(),
+    keyword: z
+        .string()
+        .regex(/^[^&;#]{1,200}$/)
+        .optional(),
     'relatedParty.id': z.string().regex(ID).optional(),
-    'relatedParty.role': z.string().regex(/^[A-Za-z]{1,30}$/).optional(),
+    'relatedParty.role': z
+        .string()
+        .regex(/^[A-Za-z]{1,30}$/)
+        .optional(),
     // Whatever the client says about who the offerings are for, the proxy says it itself
-    'relatedParty.role*': z.string().regex(/^.{1,200}$/).optional(),
+    'relatedParty.role*': z
+        .string()
+        .regex(/^.{1,200}$/)
+        .optional(),
     'productOfferingPrice.id': z.string().regex(IDS).optional(),
     'productSpecification.id': z.string().regex(ID).optional(),
     id: z.string().regex(IDS).optional()
@@ -81,7 +107,7 @@ export class Offerings {
         private readonly search: MarketplaceSearch
     ) {}
 
-    private get roles(): { seller: string; customer: string } {
+    private get roles(): { seller: string, customer: string } {
         return this.config.auth.roles;
     }
 
@@ -92,7 +118,12 @@ export class Offerings {
     // ---- Read
 
     async read(req: Request, res: Response, id: string): Promise<void> {
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (response.status >= 400) {
             this.proxy.reply(res, response);
             return;
@@ -111,12 +142,18 @@ export class Offerings {
 
     private hasBuyer(offering: Json): boolean {
         const customer = this.roles.customer.toLowerCase();
-        return Array.isArray(offering['relatedParty']) && offering['relatedParty'].some((party) => isRecord(party) && statusOf(party['role']) === customer);
+        return (
+            Array.isArray(offering['relatedParty']) &&
+            offering['relatedParty'].some((party) => isRecord(party) && statusOf(party['role']) === customer)
+        );
     }
 
     private isBuyerOrSeller(req: Request, offering: Json): boolean {
         const partyId = req.user?.partyId;
-        return typeof partyId === 'string' && (isRelatedAs(offering, partyId, this.roles.customer) || isRelatedAs(offering, partyId, this.roles.seller));
+        return (
+            typeof partyId === 'string' &&
+            (isRelatedAs(offering, partyId, this.roles.customer) || isRelatedAs(offering, partyId, this.roles.seller))
+        );
     }
 
     // ---- List
@@ -173,8 +210,17 @@ export class Offerings {
         if (!own) {
             params.set('relatedParty.role*', `^(?!${this.roles.customer}$).*$`);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOffering', method: 'GET', search: `?${params.toString()}` });
-        this.proxy.reply(res, response.status >= 400 ? response : this.listed(req, response, order), own ? PRIVATE : {});
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/productOffering',
+            method: 'GET',
+            search: `?${params.toString()}`
+        });
+        this.proxy.reply(
+            res,
+            response.status >= 400 ? response : this.listed(req, response, order),
+            own ? PRIVATE : {}
+        );
     }
 
     /** The page as the API gave it, in the order of the search engine when there was one, and with no offering that the caller may not read. */
@@ -185,20 +231,33 @@ export class Offerings {
         }
         let offerings = (found as unknown[]).filter(isRecord);
         // The query leaves out what is for a buyer, but the roles of the offerings are kept as they were written: this is what the filter cannot see
-        const readable = offerings.filter((offering) => !this.hasBuyer(offering) || this.isBuyerOrSeller(req, offering));
+        const readable = offerings.filter(
+            (offering) => !this.hasBuyer(offering) || this.isBuyerOrSeller(req, offering)
+        );
         if (readable.length < offerings.length) {
-            this.logger.warn({ left: offerings.length - readable.length }, 'Offerings for a buyer came in a list of offerings and were left out');
+            this.logger.warn(
+                { left: offerings.length - readable.length },
+                'Offerings for a buyer came in a list of offerings and were left out'
+            );
         }
         offerings = readable;
         if (order !== undefined) {
             const place = new Map(order.map((id, index) => [id, index]));
-            offerings = offerings.toSorted((a, b) => (place.get(String(a['id'])) ?? 0) - (place.get(String(b['id'])) ?? 0));
+            offerings = offerings.toSorted(
+                (a, b) => (place.get(String(a['id'])) ?? 0) - (place.get(String(b['id'])) ?? 0)
+            );
         }
-        return readable.length === found.length && order === undefined ? response : { ...response, body: JSON.stringify(offerings) };
+        return readable.length === found.length && order === undefined
+            ? response
+            : { ...response, body: JSON.stringify(offerings) };
     }
 
     private emptyList(): UpstreamResponse {
-        return { status: 200, headers: new Headers({ 'content-type': 'application/json', 'x-total-count': '0' }), body: '[]' };
+        return {
+            status: 200,
+            headers: new Headers({ 'content-type': 'application/json', 'x-total-count': '0' }),
+            body: '[]'
+        };
     }
 
     private listFilters(req: Request): Map<string, string> {
@@ -212,9 +271,18 @@ export class Offerings {
     }
 
     private async categoriesOfCatalog(req: Request, catalogId: string): Promise<string[]> {
-        const catalog = await this.getRecord(req, `/catalog/${encodeURIComponent(catalogId)}`, new DomainError('The attached catalog cannot be read or does not exist', 422), 'The catalog could not be read');
+        const catalog = await this.getRecord(
+            req,
+            `/catalog/${encodeURIComponent(catalogId)}`,
+            new DomainError('The attached catalog cannot be read or does not exist', 422),
+            'The catalog could not be read'
+        );
         const categories = Array.isArray(catalog['category']) ? (catalog['category'] as unknown[]) : [];
-        return categories.flatMap((category) => (isRecord(category) && typeof category['id'] === 'string' && isResourceId(category['id']) ? [category['id']] : []));
+        return categories.flatMap((category) =>
+            isRecord(category) && typeof category['id'] === 'string' && isResourceId(category['id'])
+                ? [category['id']]
+                : []
+        );
     }
 
     // ---- Create
@@ -229,15 +297,28 @@ export class Offerings {
         this.parties.assertShape(offering['relatedParty']);
         offering['validFor'] ??= { startDateTime: new Date().toISOString() };
         const launching = statusOf(offering['lifecycleStatus']) === 'launched';
-        const product = await this.assertComposition(req, offering, partyId, ['active', 'launched'], 'Offerings can only be attached to active or launched products', 'create');
+        const product = await this.assertComposition(
+            req,
+            offering,
+            partyId,
+            ['active', 'launched'],
+            'Offerings can only be attached to active or launched products',
+            'create'
+        );
         const catalogCategory = catalogId === undefined ? undefined : await this.assertCatalog(req, catalogId, partyId);
         // The parties are looked up when they are needed, which is before the offering is checked for a launch and otherwise after the charging backend has checked it
         let parties: Json[] | undefined;
-        const partiesOf = async (): Promise<Json[]> => (parties ??= await this.parties.of(req, offering['relatedParty'], partyId));
+        const partiesOf = async (): Promise<Json[]> =>
+            (parties ??= await this.parties.of(req, offering['relatedParty'], partyId));
         if (launching) {
             await this.assertCanLaunch(req, { ...offering, relatedParty: await partiesOf() }, product);
         }
-        const categories = await this.categoriesOf(req, offering['category'], partyId, catalogCategory === undefined ? [] : [catalogCategory]);
+        const categories = await this.categoriesOf(
+            req,
+            offering['category'],
+            partyId,
+            catalogCategory === undefined ? [] : [catalogCategory]
+        );
         if (categories.length > 0) {
             offering['category'] = categories;
         }
@@ -245,7 +326,14 @@ export class Offerings {
         await this.charging.validateOffering(req, offering);
         offering['relatedParty'] = await partiesOf();
         offering['@schemaLocation'] = this.config.catalog.offeringSchema;
-        const created = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOffering', method: 'POST', body: JSON.stringify(offering), ...AS_JSON, search: '' });
+        const created = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/productOffering',
+            method: 'POST',
+            body: JSON.stringify(offering),
+            ...AS_JSON,
+            search: ''
+        });
         if (created.status >= 400) {
             this.proxy.reply(res, created);
             return;
@@ -274,7 +362,10 @@ export class Offerings {
         }
         const status = changes['lifecycleStatus'];
         if (status !== undefined && status !== null && !isValidStatusTransition(current['lifecycleStatus'], status)) {
-            throw new DomainError(`Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`, 400);
+            throw new DomainError(
+                `Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`,
+                400
+            );
         }
         validateNameAndDescription(changes, 'Product offering', false, this.config.limits);
         for (const field of FIXED_FIELDS) {
@@ -283,16 +374,34 @@ export class Offerings {
             }
         }
         if (statusOf(status) === 'launched') {
-            const product = await this.assertComposition(req, current, partyId, ['launched'], 'Offerings can only be launched when the attached product is also launched', 'update');
+            const product = await this.assertComposition(
+                req,
+                current,
+                partyId,
+                ['launched'],
+                'Offerings can only be launched when the attached product is also launched',
+                'update'
+            );
             await this.assertCanLaunch(req, current, product);
         }
         if ('category' in changes) {
-            changes['category'] = await this.categoriesOf(req, changes['category'], partyId, await this.catalogCategoriesOf(req, current));
+            changes['category'] = await this.categoriesOf(
+                req,
+                changes['category'],
+                partyId,
+                await this.catalogCategoriesOf(req, current)
+            );
         }
         changes['@schemaLocation'] = this.config.catalog.offeringSchema;
         // The charging backend checks what the offering would be once the change is made: what is sent replaces what it has, field by field
         await this.charging.validateOfferingUpdate(req, { ...current, ...changes, id: current['id'] });
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), body: JSON.stringify(changes), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            body: JSON.stringify(changes),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             await this.tell(req, response.body, id, 'changed');
         }
@@ -307,7 +416,14 @@ export class Offerings {
         if (isRetired(current['lifecycleStatus'])) {
             throw new DomainError('The resource is already retired', 409);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'PATCH', body: JSON.stringify({ lifecycleStatus: 'Retired' }), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'PATCH',
+            body: JSON.stringify({ lifecycleStatus: 'Retired' }),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             await this.tell(req, response.body, id, 'retired');
         }
@@ -328,7 +444,12 @@ export class Offerings {
     }
 
     private async readOne(req: Request, id: string): Promise<Json> {
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (response.status === 404) {
             throw new NotFoundError('The required resource does not exist');
         }
@@ -362,11 +483,18 @@ export class Offerings {
         if (Array.isArray(offering['relatedParty']) && offering['relatedParty'].length > 0) {
             return isRelatedAs(offering, partyId, this.roles.seller);
         }
-        const productId = isRecord(offering['productSpecification']) ? offering['productSpecification']['id'] : undefined;
+        const productId = isRecord(offering['productSpecification'])
+            ? offering['productSpecification']['id']
+            : undefined;
         if (typeof productId !== 'string' || !isResourceId(productId)) {
             return false;
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: `/productSpecification/${encodeURIComponent(productId)}`, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: `/productSpecification/${encodeURIComponent(productId)}`,
+            method: 'GET',
+            search: ''
+        });
         return response.status < 400 && isRelatedAs(parseJson(response.body), partyId, this.roles.seller);
     }
 
@@ -374,14 +502,24 @@ export class Offerings {
      * What the offering is made of: a bundle has at least two offerings of the caller and no product, and any other has the product
      * of the caller (which is given back). What it is made of has to be in one of the states.
      */
-    private async assertComposition(req: Request, offering: Json, partyId: string, states: string[], wrongState: string, operation: 'create' | 'update'): Promise<Json> {
+    private async assertComposition(
+        req: Request,
+        offering: Json,
+        partyId: string,
+        states: string[],
+        wrongState: string,
+        operation: 'create' | 'update'
+    ): Promise<Json> {
         if (offering['isBundle']) {
             await this.assertBundle(req, offering, partyId, states, wrongState);
             return {};
         }
         const bundled = offering['bundledProductOffering'];
         if (Array.isArray(bundled) && bundled.length > 0) {
-            throw new DomainError('Product offerings which are not a bundle cannot contain a bundled product offering', 422);
+            throw new DomainError(
+                'Product offerings which are not a bundle cannot contain a bundled product offering',
+                422
+            );
         }
         const reference = offering['productSpecification'];
         if (!isRecord(reference) || Object.keys(reference).length === 0) {
@@ -405,7 +543,13 @@ export class Offerings {
         return product;
     }
 
-    private async assertBundle(req: Request, offering: Json, partyId: string, states: string[], wrongState: string): Promise<void> {
+    private async assertBundle(
+        req: Request,
+        offering: Json,
+        partyId: string,
+        states: string[],
+        wrongState: string
+    ): Promise<void> {
         if (offering['productSpecification']) {
             throw new DomainError('Product offering bundles cannot contain a product specification', 422);
         }
@@ -421,11 +565,19 @@ export class Offerings {
                 throw new DomainError('Missing required field href in bundled offering', 422);
             }
             const id = typeof entry['id'] === 'string' && isResourceId(entry['id']) ? entry['id'] : undefined;
-            const missing = new DomainError(`The bundled offering ${shown(entry['id'])} cannot be accessed or does not exists`, 422);
+            const missing = new DomainError(
+                `The bundled offering ${shown(entry['id'])} cannot be accessed or does not exists`,
+                422
+            );
             if (id === undefined) {
                 throw missing;
             }
-            const included = await this.getRecord(req, this.path(id), missing, 'The bundled offering could not be read');
+            const included = await this.getRecord(
+                req,
+                this.path(id),
+                missing,
+                'The bundled offering could not be read'
+            );
             if (included['isBundle']) {
                 throw new DomainError('Product offering bundles cannot include another bundle', 422);
             }
@@ -440,7 +592,12 @@ export class Offerings {
 
     /** The catalog of the route is the caller's and is active or launched; its category is the one that its offerings carry. */
     private async assertCatalog(req: Request, catalogId: string, partyId: string): Promise<Json> {
-        const catalog = await this.getRecord(req, `/catalog/${encodeURIComponent(catalogId)}`, new NotFoundError('The required resource does not exist'), 'The catalog attached to the offering cannot be read');
+        const catalog = await this.getRecord(
+            req,
+            `/catalog/${encodeURIComponent(catalogId)}`,
+            new NotFoundError('The required resource does not exist'),
+            'The catalog attached to the offering cannot be read'
+        );
         if (!isRelatedAs(catalog, partyId, this.roles.seller)) {
             throw new ForbiddenError('You are not allowed to create offerings in a catalog you do not own');
         }
@@ -455,11 +612,26 @@ export class Offerings {
         if (!(await this.launch.enabled())) {
             return;
         }
-        const unmet = await this.launch.unmet(req, offering, product);
-        if (unmet !== undefined) {
-            this.logger.log(`The offering ${shown(offering['id'] ?? 'to be created')} cannot be launched: ${unmet}`);
-            throw new DomainError(`The product offering does not meet the requirements to be launched: ${unmet}`, 400);
+        const problems = await this.launch.problems(req, offering, product);
+        if (problems.length > 0) {
+            this.logger.log({ offeringId: offering['id'], errors: problems }, 'An offering cannot be launched');
+            throw new DomainError('The product offering does not meet the requirements to be launched', 400, problems);
         }
+    }
+
+    /**
+     * What stops an offering from being launched, which the portal asks for before it offers the launch. Only its seller is told: what
+     * an offering lacks (its credential, the state of its seller) is nobody else's to know. When the requirements are off nothing stops it.
+     */
+    async launchCheck(req: Request, id: string): Promise<{ canBeLaunched: boolean, errors: readonly string[] }> {
+        const partyId = callerParty(req, 'The user making the request is not the owner of the accessed resource');
+        const offering = await this.readOne(req, id);
+        await this.assertOwner(req, offering, partyId);
+        if (!(await this.launch.enabled())) {
+            return { canBeLaunched: true, errors: [] };
+        }
+        const errors = await this.launch.problems(req, offering);
+        return { canBeLaunched: errors.length === 0, errors };
     }
 
     // ---- Categories
@@ -483,7 +655,12 @@ export class Offerings {
         }
         const categories: Json[] = [];
         for (const id of ids) {
-            const category = await this.getRecord(req, `/category/${encodeURIComponent(id)}`, new DomainError(`Invalid category with id: ${id}`, 422), 'The category of the offering could not be read');
+            const category = await this.getRecord(
+                req,
+                `/category/${encodeURIComponent(id)}`,
+                new DomainError(`Invalid category with id: ${id}`, 422),
+                'The category of the offering could not be read'
+            );
             if (this.isCatalogCategory(category) && !isRelatedAs(category, partyId, this.roles.seller)) {
                 throw new ForbiddenError(`You are not allowed to use the category ${id}`);
             }
@@ -499,7 +676,9 @@ export class Offerings {
         return (
             category['isRoot'] === true &&
             Array.isArray(category['relatedParty']) &&
-            category['relatedParty'].some((party) => isRecord(party) && statusOf(party['role']) === seller && party['id'] !== operatorId)
+            category['relatedParty'].some(
+                (party) => isRecord(party) && statusOf(party['role']) === seller && party['id'] !== operatorId
+            )
         );
     }
 
@@ -511,7 +690,12 @@ export class Offerings {
             if (!isRecord(entry) || typeof entry['id'] !== 'string' || !isResourceId(entry['id'])) {
                 continue;
             }
-            const category = await this.getRecord(req, `/category/${encodeURIComponent(entry['id'])}`, new DomainError('Invalid category', 422), 'The category of the offering could not be read');
+            const category = await this.getRecord(
+                req,
+                `/category/${encodeURIComponent(entry['id'])}`,
+                new DomainError('Invalid category', 422),
+                'The category of the offering could not be read'
+            );
             if (this.isCatalogCategory(category)) {
                 kept.push(entry);
             }

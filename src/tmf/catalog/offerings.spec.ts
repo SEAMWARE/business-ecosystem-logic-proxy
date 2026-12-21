@@ -22,10 +22,30 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 const SELLER = { id: 'p-shop', role: 'Seller' };
 const BUYER = { id: 'p-ana', role: 'Buyer' };
 
-const product = (extra: object = {}) => ({ id: 'ps-1', name: 'Data', lifecycleStatus: 'Launched', relatedParty: [SELLER], ...extra });
-const offering = (extra: object = {}) =>
-    ({ id: 'o-1', name: 'Offer', lifecycleStatus: 'Active', productSpecification: { id: 'ps-1' }, relatedParty: [SELLER], category: [{ id: 'c-open', name: 'Open' }], ...extra });
-const make = (extra: object = {}) => ({ name: 'Offer', description: 'For sale', lifecycleStatus: 'Active', productSpecification: { id: 'ps-1' }, category: [{ id: 'c-open' }], ...extra });
+const product = (extra: object = {}) => ({
+    id: 'ps-1',
+    name: 'Data',
+    lifecycleStatus: 'Launched',
+    relatedParty: [SELLER],
+    ...extra
+});
+const offering = (extra: object = {}) => ({
+    id: 'o-1',
+    name: 'Offer',
+    lifecycleStatus: 'Active',
+    productSpecification: { id: 'ps-1' },
+    relatedParty: [SELLER],
+    category: [{ id: 'c-open', name: 'Open' }],
+    ...extra
+});
+const make = (extra: object = {}) => ({
+    name: 'Offer',
+    description: 'For sale',
+    lifecycleStatus: 'Active',
+    productSpecification: { id: 'ps-1' },
+    category: [{ id: 'c-open' }],
+    ...extra
+});
 
 interface Reply {
     status: number;
@@ -77,18 +97,42 @@ beforeEach(() => {
     seen = [];
     featuresOn.clear();
     stored = {
-        productOffering: { 'o-1': offering(), 'o-2': offering({ id: 'o-2' }), 'o-bundle': offering({ id: 'o-bundle', productSpecification: undefined, isBundle: true }) },
-        productSpecification: { 'ps-1': product(), 'ps-draft': product({ id: 'ps-draft', lifecycleStatus: 'In design' }), 'ps-other': product({ id: 'ps-other', relatedParty: [{ id: 'p-other', role: 'Seller' }] }) },
+        productOffering: {
+            'o-1': offering(),
+            'o-2': offering({ id: 'o-2' }),
+            'o-bundle': offering({ id: 'o-bundle', productSpecification: undefined, isBundle: true })
+        },
+        productSpecification: {
+            'ps-1': product(),
+            'ps-draft': product({ id: 'ps-draft', lifecycleStatus: 'In design' }),
+            'ps-other': product({ id: 'ps-other', relatedParty: [{ id: 'p-other', role: 'Seller' }] })
+        },
         catalog: {
             'cat-1': { id: 'cat-1', lifecycleStatus: 'Launched', relatedParty: [SELLER], category: [{ id: 'c-mine' }] },
-            'cat-other': { id: 'cat-other', lifecycleStatus: 'Launched', relatedParty: [{ id: 'p-other', role: 'Seller' }], category: [{ id: 'c-theirs' }] },
-            'cat-draft': { id: 'cat-draft', lifecycleStatus: 'Retired', relatedParty: [SELLER], category: [{ id: 'c-mine' }] }
+            'cat-other': {
+                id: 'cat-other',
+                lifecycleStatus: 'Launched',
+                relatedParty: [{ id: 'p-other', role: 'Seller' }],
+                category: [{ id: 'c-theirs' }]
+            },
+            'cat-draft': {
+                id: 'cat-draft',
+                lifecycleStatus: 'Retired',
+                relatedParty: [SELLER],
+                category: [{ id: 'c-mine' }]
+            }
         },
         category: {
             'c-open': { id: 'c-open', href: 'c-open', name: 'Open', isRoot: false },
             'c-system': { id: 'c-system', href: 'c-system', name: 'Dataset', isRoot: true },
             'c-mine': { id: 'c-mine', href: 'c-mine', name: 'Mine', isRoot: true, relatedParty: [SELLER] },
-            'c-theirs': { id: 'c-theirs', href: 'c-theirs', name: 'Theirs', isRoot: true, relatedParty: [{ id: 'p-other', role: 'Seller' }] }
+            'c-theirs': {
+                id: 'c-theirs',
+                href: 'c-theirs',
+                name: 'Theirs',
+                isRoot: true,
+                relatedParty: [{ id: 'p-other', role: 'Seller' }]
+            }
         }
     };
     created = { status: 201, body: JSON.stringify(offering({ id: 'o-new' })) };
@@ -102,9 +146,16 @@ beforeEach(() => {
         const body = request?.body ?? '';
         seen.push({ method: request?.method, path: target.pathname, search: target.searchParams, body });
         let reply: Reply = { status: 404, body: '{}' };
-        const [, kind, id] = /^\/tmf-api\/productCatalogManagement\/v4\/(\w+)(?:\/([^/]+))?$/.exec(target.pathname) ?? [];
+        const [, kind, id] =
+            /^\/tmf-api\/productCatalogManagement\/v4\/(\w+)(?:\/([^/]+))?$/.exec(target.pathname) ?? [];
         if (target.pathname.startsWith('/tmf-api/party/v4/')) {
-            reply = { status: 200, body: JSON.stringify({ id: 'p-ana', externalReference: [{ externalReferenceType: 'idm_id', name: 'ana' }] }) };
+            reply = {
+                status: 200,
+                body: JSON.stringify({
+                    id: 'p-ana',
+                    externalReference: [{ externalReferenceType: 'idm_id', name: 'ana' }]
+                })
+            };
         } else if (target.pathname === CHARGING) {
             reply = charging((JSON.parse(body) as { action: string }).action);
         } else if (target.pathname.startsWith('/api/SearchProduct')) {
@@ -128,12 +179,14 @@ const listed = (query: URLSearchParams): object[] => {
     const categories = (query.get('category') ?? query.get('category.id'))?.split(',');
     const party = query.get('relatedParty.id');
     return Object.values(stored['productOffering'] ?? {}).filter((one) => {
-        const found = one as { id: string; category?: { id: string }[]; relatedParty?: { id: string; role: string }[] };
+        const found = one as { id: string, category?: { id: string }[], relatedParty?: { id: string, role: string }[] };
         return (
             (ids === undefined || ids.includes(found.id)) &&
             (categories === undefined || (found.category ?? []).some((category) => categories.includes(category.id))) &&
             (party === null || (found.relatedParty ?? []).some((one) => one.id === party)) &&
-            (!honoursRoles || query.get('relatedParty.role*') === null || !(found.relatedParty ?? []).some((one) => one.role === 'Buyer'))
+            (!honoursRoles ||
+                query.get('relatedParty.role*') === null ||
+                !(found.relatedParty ?? []).some((one) => one.role === 'Buyer'))
         );
     });
 };
@@ -141,9 +194,15 @@ const listed = (query: URLSearchParams): object[] => {
 const writes = () => seen.filter((request) => request.method !== 'GET');
 const sent = (request: Seen | undefined) => JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
 const send = (method: string, path: string, headers: Record<string, string>, body?: object) =>
-    fetch(`${url}${path}`, { method, headers: { ...JSON_HEADERS, ...headers }, body: body === undefined ? null : JSON.stringify(body) });
-const post = (body: object, headers = AS_SELLER, path = '/catalog/productOffering') => send('POST', path, headers, body);
-const patch = (body: object, headers = AS_SELLER, id = 'o-1') => send('PATCH', `/catalog/productOffering/${id}`, headers, body);
+    fetch(`${url}${path}`, {
+        method,
+        headers: { ...JSON_HEADERS, ...headers },
+        body: body === undefined ? null : JSON.stringify(body)
+    });
+const post = (body: object, headers = AS_SELLER, path = '/catalog/productOffering') =>
+    send('POST', path, headers, body);
+const patch = (body: object, headers = AS_SELLER, id = 'o-1') =>
+    send('PATCH', `/catalog/productOffering/${id}`, headers, body);
 
 describe('reading an offering', () => {
     it('gives it to anybody', async () => {
@@ -161,22 +220,35 @@ describe('reading an offering', () => {
     });
 });
 
-const ids = async (response: Response): Promise<string[]> => ((await response.json()) as { id: string }[]).map((one) => one.id);
-const lastQuery = () => seen.filter((request) => request.method === 'GET' && request.path.endsWith('/productOffering')).at(-1)?.search;
+const ids = async (response: Response): Promise<string[]> =>
+    ((await response.json()) as { id: string }[]).map((one) => one.id);
+const lastQuery = () =>
+    seen.filter((request) => request.method === 'GET' && request.path.endsWith('/productOffering')).at(-1)?.search;
 
 describe('listing the offerings', () => {
     it('is the list of the catalog API as it is asked for, with no offering for a buyer', async () => {
         stored['productOffering']!['o-buyer'] = offering({ id: 'o-buyer', relatedParty: [BUYER, SELLER] });
-        const response = await fetch(`${url}/catalog/productOffering?lifecycleStatus=Launched&limit=12&offset=0&sort=-lastUpdate&isBundle=false`);
+        const response = await fetch(
+            `${url}/catalog/productOffering?lifecycleStatus=Launched&limit=12&offset=0&sort=-lastUpdate&isBundle=false`
+        );
         expect(response.status).toBe(200);
         expect(await ids(response)).toEqual(['o-1', 'o-2', 'o-bundle']);
         const query = lastQuery();
-        expect(Object.fromEntries(query ?? [])).toMatchObject({ lifecycleStatus: 'Launched', limit: '12', offset: '0', sort: '-lastUpdate', isBundle: 'false', 'relatedParty.role*': '^(?!Buyer$).*$' });
+        expect(Object.fromEntries(query ?? [])).toMatchObject({
+            lifecycleStatus: 'Launched',
+            limit: '12',
+            offset: '0',
+            sort: '-lastUpdate',
+            isBundle: 'false',
+            'relatedParty.role*': '^(?!Buyer$).*$'
+        });
     });
 
     it('gives the offerings for a buyer to the buyer and the seller who ask for their own', async () => {
         stored['productOffering']!['o-buyer'] = offering({ id: 'o-buyer', relatedParty: [BUYER, SELLER] });
-        const buyer = await fetch(`${url}/catalog/productOffering?relatedParty.id=p-ana&relatedParty.role=Buyer`, { headers: LOGGED_IN });
+        const buyer = await fetch(`${url}/catalog/productOffering?relatedParty.id=p-ana&relatedParty.role=Buyer`, {
+            headers: LOGGED_IN
+        });
         expect(await ids(buyer)).toEqual(['o-buyer']);
         expect(buyer.headers.get('cache-control')).toMatch(/private|no-store/);
         expect(lastQuery()?.has('relatedParty.role*')).toBe(false);
@@ -196,7 +268,15 @@ describe('listing the offerings', () => {
     });
 
     it('refuses filters that the portal does not use, and ids that are not ids', async () => {
-        for (const query of ['q=x', 'name=x', 'relatedParty.id=a/b', 'id=a,b/c', 'lifecycleStatus=a;b', 'category.id=a&category.id=b', 'limit=-1']) {
+        for (const query of [
+            'q=x',
+            'name=x',
+            'relatedParty.id=a/b',
+            'id=a,b/c',
+            'lifecycleStatus=a;b',
+            'category.id=a&category.id=b',
+            'limit=-1'
+        ]) {
             expect((await fetch(`${url}/catalog/productOffering?${query}`)).status, query).toBe(400);
         }
         expect(seen.filter((request) => request.path.endsWith('/productOffering'))).toEqual([]);
@@ -218,12 +298,18 @@ describe('listing the offerings', () => {
     });
 
     it('asks the search engine for a keyword and for categories, which pages and sorts, and gives the offerings in its order', async () => {
-        const response = await fetch(`${url}/catalog/productOffering?keyword=${encodeURIComponent('data set')}&category.id=c-open,country::Spain&sort=-lastUpdate&offset=2&limit=2&relatedParty.id=p-shop&lifecycleStatus=Launched`);
+        const response = await fetch(
+            `${url}/catalog/productOffering?keyword=${encodeURIComponent('data set')}&category.id=c-open,country::Spain&sort=-lastUpdate&offset=2&limit=2&relatedParty.id=p-shop&lifecycleStatus=Launched`
+        );
         expect(response.status).toBe(200);
         expect(await ids(response)).toEqual(['o-2', 'o-1']);
         const searched = seen.find((request) => request.path.startsWith('/api/SearchProduct'));
         expect(searched).toMatchObject({ method: 'POST', path: '/api/SearchProduct/data%20set' });
-        expect(Object.fromEntries(searched?.search ?? [])).toEqual({ sort: 'productOfferingLastUpdate,desc', page: '1', size: '2' });
+        expect(Object.fromEntries(searched?.search ?? [])).toEqual({
+            sort: 'productOfferingLastUpdate,desc',
+            page: '1',
+            size: '2'
+        });
         expect(sent(searched)).toEqual({ categories: ['Open'], country: ['Spain'], organizationId: 'p-shop' });
         const query = lastQuery();
         expect(query?.get('id')).toBe('o-2,o-1');
@@ -242,8 +328,13 @@ describe('listing the offerings', () => {
     });
 
     it('does not let a filter of the engine replace what the proxy sets in the search, and needs the categories to exist', async () => {
-        expect((await fetch(`${url}/catalog/productOffering?category.id=${encodeURIComponent('organizationId::p-other')}`)).status).toBe(400);
-        expect((await fetch(`${url}/catalog/productOffering?category.id=${encodeURIComponent('categories::x')}`)).status).toBe(400);
+        expect(
+            (await fetch(`${url}/catalog/productOffering?category.id=${encodeURIComponent('organizationId::p-other')}`))
+                .status
+        ).toBe(400);
+        expect(
+            (await fetch(`${url}/catalog/productOffering?category.id=${encodeURIComponent('categories::x')}`)).status
+        ).toBe(400);
         expect((await fetch(`${url}/catalog/productOffering?category.id=c-nobody`)).status).toBe(400);
         // The keyword goes in the path of the engine, which takes no separators in a segment
         expect((await fetch(`${url}/catalog/productOffering?keyword=${encodeURIComponent('a/b')}`)).status).toBe(400);
@@ -263,7 +354,9 @@ describe('creating an offering', () => {
         expect(attached).toMatchObject({ path: CHARGING });
         expect(sent(attached)).toMatchObject({ action: 'post-create', offering: { id: 'o-new' } });
         const body = sent(made);
-        expect((body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)).toEqual(['p-shop:Seller']);
+        expect(
+            (body['relatedParty'] as { id: string, role: string }[]).map((party) => `${party.id}:${party.role}`)
+        ).toEqual(['p-shop:Seller']);
         expect(body['@schemaLocation']).toMatch(/^https:/);
         expect(body['validFor']).toBeTruthy();
         expect(body['category']).toEqual([{ id: 'c-open', href: 'c-open', name: 'Open' }]);
@@ -282,7 +375,9 @@ describe('creating an offering', () => {
         const response = await post(make({ relatedParty: [BUYER, { id: 'p-other', role: 'Seller' }] }));
         expect(response.status).toBe(201);
         const body = sent(writes()[1]);
-        expect((body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)).toEqual(['p-ana:Buyer', 'p-shop:Seller']);
+        expect(
+            (body['relatedParty'] as { id: string, role: string }[]).map((party) => `${party.id}:${party.role}`)
+        ).toEqual(['p-ana:Buyer', 'p-shop:Seller']);
     });
 
     it('refuses related parties that are not parties', async () => {
@@ -295,7 +390,11 @@ describe('creating an offering', () => {
         charging = (action) => (action === 'post-create' ? { status: 500, body: '{}' } : { status: 200, body: '{}' });
         const response = await post(make());
         expect(response.status).toBe(201);
-        expect(writes().map((request) => (isCharging(request) ? sent(request)['action'] : request.method))).toEqual(['create', 'POST', 'post-create']);
+        expect(writes().map((request) => (isCharging(request) ? sent(request)['action'] : request.method))).toEqual([
+            'create',
+            'POST',
+            'post-create'
+        ]);
     });
 
     it('makes nothing when the charging backend refuses it, and says why', async () => {
@@ -307,7 +406,13 @@ describe('creating an offering', () => {
     });
 
     it('makes a bundle of two offerings of the seller, and refuses one that is not', async () => {
-        const bundle = (ids: string[]) => ({ name: 'Pack', lifecycleStatus: 'Active', isBundle: true, category: [{ id: 'c-open' }], bundledProductOffering: ids.map((id) => ({ id, href: id })) });
+        const bundle = (ids: string[]) => ({
+            name: 'Pack',
+            lifecycleStatus: 'Active',
+            isBundle: true,
+            category: [{ id: 'c-open' }],
+            bundledProductOffering: ids.map((id) => ({ id, href: id }))
+        });
         expect((await post(bundle(['o-1', 'o-2']))).status).toBe(201);
         expect((await post(bundle(['o-1']))).status).toBe(422);
         expect((await post(bundle(['o-1', 'o-bundle']))).status).toBe(422);
@@ -322,7 +427,10 @@ describe('creating an offering in a catalog', () => {
 
     it('carries the category of the catalog', async () => {
         expect((await inCatalog('cat-1')).status).toBe(201);
-        expect((sent(writes()[1])['category'] as { id: string }[]).map((category) => category.id).toSorted()).toEqual(['c-mine', 'c-open']);
+        expect((sent(writes()[1])['category'] as { id: string }[]).map((category) => category.id).toSorted()).toEqual([
+            'c-mine',
+            'c-open'
+        ]);
     });
 
     it('is only in a catalog of the seller that is active or launched', async () => {
@@ -344,7 +452,11 @@ describe('the categories of an offering', () => {
     it('are kept with the one of the catalog when a change leaves it out', async () => {
         stored['productOffering']!['o-1'] = offering({ category: [{ id: 'c-open' }, { id: 'c-mine' }] });
         expect((await patch({ category: [{ id: 'c-system' }, { id: 'c-system' }] })).status).toBe(200);
-        expect((sent(writes().find((request) => !isCharging(request)))['category'] as { id: string }[]).map((category) => category.id).toSorted()).toEqual(['c-mine', 'c-system']);
+        expect(
+            (sent(writes().find((request) => !isCharging(request)))['category'] as { id: string }[])
+                .map((category) => category.id)
+                .toSorted()
+        ).toEqual(['c-mine', 'c-system']);
     });
 });
 
@@ -394,12 +506,77 @@ describe('launching with the requirements on', () => {
         featuresOn.add('launchValidation');
         const refused = await patch({ lifecycleStatus: 'Launched' });
         expect(refused.status).toBe(400);
-        expect(((await refused.json()) as { error: string }).error).toContain('profile picture');
+        const told = (await refused.json()) as { error: string, errors: string[] };
+        expect(told.error).toBe('The product offering does not meet the requirements to be launched');
+        expect(told.errors).toContain('missingProfilePicture');
+        expect(told.errors).toContain('missingComplianceCredential');
         stored['productSpecification']!['ps-1'] = product({ attachment: [picture] });
         // The seller is a person, not an organisation, so it is still refused
         const person = await post(make({ lifecycleStatus: 'Launched' }));
         expect(person.status).toBe(400);
-        expect(((await person.json()) as { error: string }).error).toContain('not an organisation');
+        const lacks = ((await person.json()) as { errors: string[] }).errors;
+        expect(lacks).toContain('missingSellerOrganization');
+        expect(lacks).not.toContain('missingProfilePicture');
+    });
+
+    // A credential whose parts are base64url; nothing here is signed, so none of them can get past the signature
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const credential = (header: object, payload: object = {}) => `${part(header)}.${part(payload)}.c2lnbmF0dXJl`;
+    const withCredential = (...values: unknown[]) =>
+        product({
+            attachment: [picture],
+            productSpecCharacteristic: [
+                { name: 'compliance:vc', productSpecCharacteristicValue: values.map((value) => ({ value })) }
+            ]
+        });
+    const checkLaunch = async (headers: Record<string, string> = AS_SELLER, id = 'o-1') =>
+        send('GET', `/offering/${id}/launch`, headers);
+    const lacksOf = async (response: Response) =>
+        ((await response.json()) as { canBeLaunched: boolean, errors: string[] }).errors;
+
+    it('says every code that applies, and takes a credential that is not signed by the certificate that it brings for what it is', async () => {
+        featuresOn.add('launchValidation');
+        const cases: [unknown[], string][] = [
+            [[], 'missingComplianceCredential'],
+            [['a', 'b'], 'multipleComplianceCredentials'],
+            [[42], 'invalidCredentialFormat'],
+            [['not a token'], 'invalidCredentialFormat'],
+            [[credential({ alg: 'RS256' })], 'missingCertificate'],
+            [[credential({ alg: 'RS256', x5c: [42] })], 'invalidCertificate'],
+            [[credential({ alg: 'RS256', x5c: ['bm90IGEgY2VydGlmaWNhdGU='] })], 'invalidCertificate'],
+            [[credential({ alg: 'none' })], 'unsupportedSignatureAlgorithm'],
+            [[credential({ alg: 'HS256', x5c: ['bm90IGEgY2VydGlmaWNhdGU='] })], 'unsupportedSignatureAlgorithm']
+        ];
+        for (const [values, code] of cases) {
+            stored['productSpecification']!['ps-1'] = withCredential(...values);
+            const lacks = await lacksOf(await checkLaunch());
+            expect(lacks, code).toContain(code);
+        }
+    });
+
+    it('tells the seller of an offering, and nobody else, what stops it from being launched', async () => {
+        stored['productSpecification']!['ps-1'] = product();
+        // Nothing stops what is not checked
+        expect(await (await checkLaunch()).json()).toEqual({ canBeLaunched: true, errors: [] });
+        featuresOn.add('launchValidation');
+        const seller = await checkLaunch();
+        expect(seller.status).toBe(200);
+        expect(seller.headers.get('cache-control')).toBe('no-store');
+        const told = (await seller.json()) as { canBeLaunched: boolean, errors: string[] };
+        expect(told.canBeLaunched).toBe(false);
+        expect(told.errors).toEqual(expect.arrayContaining(['missingProfilePicture', 'missingSellerOrganization']));
+        expect((await checkLaunch(LOGGED_IN)).status).toBe(403);
+        expect((await checkLaunch({})).status).toBe(401);
+        expect((await checkLaunch(AS_SELLER, 'o-missing')).status).toBe(404);
+        expect((await checkLaunch(AS_SELLER, '..%2Fcatalog')).status).toBeGreaterThanOrEqual(400);
+        expect(writes()).toEqual([]);
+    });
+
+    it('is not launched when it is a bundle, and says that the product cannot be read when it cannot', async () => {
+        featuresOn.add('launchValidation');
+        expect(await lacksOf(await checkLaunch(AS_SELLER, 'o-bundle'))).toEqual(['unsupportedBundle']);
+        stored['productOffering']!['o-1'] = offering({ productSpecification: { id: 'ps-gone' } });
+        expect(await lacksOf(await checkLaunch())).toContain('productSpecificationUnavailable');
     });
 });
 
