@@ -5,6 +5,7 @@ import { BadGatewayError, ForbiddenError, NotFoundError } from '../common/domain
 import type { AppConfigService } from '../config/app-config.service';
 import type { TmfProxy } from '../tmf/tmf-proxy';
 import { CertificateService } from './certificate.service';
+import type { ComplianceValidations } from './compliance-validations';
 
 const SPEC_ID = 'urn:ngsi-ld:product-specification:7a1c0f3e';
 const credential = jwt.sign({ vc: { credentialSubject: {} } }, 'secret');
@@ -15,11 +16,13 @@ const send = vi.fn(async (_req: Request, target: { method?: string }) => {
     const answer = target.method === 'PATCH' ? updated : current;
     return { status: answer.status, headers: new Headers(), body: JSON.stringify(answer.body) };
 });
+const release = vi.fn(async (_specId: string) => true);
 const service = new CertificateService(
     { send } as unknown as TmfProxy,
     {
         auth: { roles: { admin: 'admin', certifier: 'certifier' } }
-    } as unknown as AppConfigService
+    } as unknown as AppConfigService,
+    { release } as unknown as ComplianceValidations
 );
 
 const as = (user: object | undefined) => ({ user }) as unknown as Request;
@@ -27,6 +30,8 @@ const admin = { id: 'u-root', roles: [{ name: 'admin' }] };
 const body = (vc: unknown = credential) => JSON.stringify({ vc });
 
 beforeEach(() => {
+    release.mockReset();
+    release.mockResolvedValue(true);
     send.mockClear();
     current = {
         status: 200,
@@ -126,6 +131,22 @@ describe('CertificateService: the credential', () => {
             status: 400
         });
         expect(send).not.toHaveBeenCalled();
+    });
+});
+
+describe('CertificateService: the validation in progress', () => {
+    it('closes it when the credential is in the product, so that its seller can ask for another one', async () => {
+        await service.upload(as(admin), SPEC_ID, body());
+        expect(release).toHaveBeenCalledExactlyOnceWith(SPEC_ID);
+    });
+
+    it('does not close it when the catalog did not take the credential, and says so when it cannot be closed', async () => {
+        updated = { status: 500, body: {} };
+        await expect(service.upload(as(admin), SPEC_ID, body())).rejects.toBeInstanceOf(BadGatewayError);
+        expect(release).not.toHaveBeenCalled();
+        updated = { status: 200, body: {} };
+        release.mockRejectedValue(new Error('database down'));
+        await expect(service.upload(as(admin), SPEC_ID, body())).rejects.toMatchObject({ status: 500 });
     });
 });
 

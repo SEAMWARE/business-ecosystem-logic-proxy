@@ -10,6 +10,7 @@ import { isRecord } from '../tmf/related-party';
 import { parseJson } from '../tmf/specification/specifications';
 import { TmfProxy } from '../tmf/tmf-proxy';
 import { hasRole } from '../auth/access/roles';
+import { ComplianceValidations } from './compliance-validations';
 
 const CREDENTIAL = 'compliance:vc';
 // A credential is a signed token with a certificate chain: a few kilobytes
@@ -28,7 +29,8 @@ export class CertificateService {
 
     constructor(
         private readonly proxy: TmfProxy,
-        private readonly config: AppConfigService
+        private readonly config: AppConfigService,
+        private readonly validations: ComplianceValidations
     ) {}
 
     async upload(req: Request, specId: string, rawBody: string): Promise<void> {
@@ -57,7 +59,10 @@ export class CertificateService {
         }
         const spec = parseJson(current.body);
         if (current.status >= 400 || !isRecord(spec)) {
-            this.logger.warn({ specId, statusCode: current.status }, 'The catalog could not give the product specification');
+            this.logger.warn(
+                { specId, statusCode: current.status },
+                'The catalog could not give the product specification'
+            );
             throw new BadGatewayError('The product specification could not be read');
         }
 
@@ -86,12 +91,29 @@ export class CertificateService {
             search: ''
         });
         if (updated.status >= 400) {
-            this.logger.warn({ specId, statusCode: updated.status }, 'The catalog did not accept the credential of a product specification')
+            this.logger.warn(
+                { specId, statusCode: updated.status },
+                'The catalog did not accept the credential of a product specification'
+            );
             throw new BadGatewayError('The credential could not be saved in the product specification');
         }
         this.logger.log(
             `The compliance credential of the product specification ${specId} was uploaded by ${user?.id ?? 'unknown'}`
         );
+        // The validation is over, so its seller can ask for another one. The credential is saved already: when the record cannot be
+        // removed the client is told, and uploading it again is the same write
+        try {
+            await this.validations.release(specId);
+        } catch (error) {
+            this.logger.error(
+                { specId, err: error },
+                'The credential was saved but the record of its validation could not be removed'
+            );
+            throw new DomainError(
+                'The credential was saved, but the validation in progress could not be closed. Upload it again',
+                500
+            );
+        }
     }
 
     /** An administrator, whoever has the role of certifier, and whoever is a member of an organisation that has it. */
@@ -103,7 +125,9 @@ export class CertificateService {
         return (
             hasRole(user.roles, this.config.auth.roles.admin) ||
             hasRole(user.roles, certifier) ||
-            ('organizations' in user ? user.organizations : []).some((organization) => hasRole(organization.roles, certifier))
+            ('organizations' in user ? user.organizations : []).some((organization) =>
+                hasRole(organization.roles, certifier)
+            )
         );
     }
 }

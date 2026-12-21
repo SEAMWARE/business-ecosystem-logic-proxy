@@ -3,8 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { BadGatewayError, DomainError, ForbiddenError, NotFoundError } from '../common/domain-error';
 import type { AppConfigService } from '../config/app-config.service';
 import { FakeUpstream } from '../testing/fake-upstream';
+import type { ChargingAssets } from '../tmf/charging-assets';
 import type { TmfProxy } from '../tmf/tmf-proxy';
 import { ComplianceService } from './compliance.service';
+import type { ComplianceValidations } from './compliance-validations';
 import { fetchPublicFile, PublicFileError } from './public-file';
 
 vi.mock('./public-file', async (original) => ({
@@ -44,10 +46,16 @@ const settings = (extra: Record<string, unknown> = {}) => ({
     fileOrigins: [],
     ...extra
 });
+const lock = vi.fn(async (_specId: string, _partyId: string) => undefined);
+const release = vi.fn(async (_specId: string) => true);
+const requestedBy = vi.fn(async (_specId: string, _partyId: string): Promise<Date | undefined> => undefined);
+const notifyOrganization = vi.fn(async (..._told: unknown[]) => undefined);
 const serviceWith = (dome: Record<string, unknown> = {}) =>
     new ComplianceService(
         { send } as unknown as TmfProxy,
-        { auth: { roles: { seller: 'Seller' } }, compliance: settings(dome) } as unknown as AppConfigService
+        { auth: { roles: { seller: 'Seller' } }, compliance: settings(dome) } as unknown as AppConfigService,
+        { lock, release, requestedBy } as unknown as ComplianceValidations,
+        { notifyOrganization } as unknown as ChargingAssets
     );
 const as = (partyId: string | undefined, accessToken = 'user-token') =>
     ({ user: { partyId, accessToken } }) as unknown as Request;
@@ -57,6 +65,12 @@ const body = (id = SPEC_ID) =>
 beforeAll(() => compliance.start());
 afterAll(() => compliance.stop());
 beforeEach(() => {
+    for (const mock of [lock, release, requestedBy, notifyOrganization]) {
+        mock.mockClear();
+    }
+    lock.mockResolvedValue(undefined);
+    release.mockResolvedValue(true);
+    requestedBy.mockResolvedValue(undefined);
     send.mockClear();
     vi.mocked(fetchPublicFile).mockReset();
     vi.mocked(fetchPublicFile).mockResolvedValue({
@@ -181,5 +195,62 @@ describe('ComplianceService', () => {
         await expect(
             serviceWith({ serverUrl: 'http://127.0.0.1:1' }).requestCertificate(as('p-acme'), body())
         ).rejects.toMatchObject({ status: 504 });
+    });
+});
+
+describe('ComplianceService: the validation in progress', () => {
+    it('is recorded for the seller before the compliance service is asked, and the seller is told by email with what is theirs escaped', async () => {
+        answers[`tmforum.catalog /productSpecification/${encodeURIComponent(SPEC_ID)}`] = {
+            status: 200,
+            body: { ...(spec as object), name: '<img src=x onerror=alert(1)> & Co' }
+        };
+        await serviceWith().requestCertificate(as('p-acme'), body());
+        expect(lock).toHaveBeenCalledExactlyOnceWith(SPEC_ID, 'p-acme');
+        expect(lock.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(fetchPublicFile).mock.invocationCallOrder[0] ?? Infinity);
+        expect(release).not.toHaveBeenCalled();
+        const [, organizationId, subject, message] = notifyOrganization.mock.calls[0] ?? [];
+        expect(organizationId).toBe('p-acme');
+        expect(subject).toBe('Compliance profile validation requested');
+        expect(message).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; Co');
+        expect(message).not.toContain('<img');
+    });
+
+    it('is refused while another one is in progress, without asking the compliance service or sending any notice', async () => {
+        lock.mockRejectedValue(new DomainError('Product specification validation already in progress', 409));
+        await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toMatchObject({ status: 409 });
+        expect(compliance.seen).toBeUndefined();
+        expect(notifyOrganization).not.toHaveBeenCalled();
+        expect(release).not.toHaveBeenCalled();
+    });
+
+    it('is taken away when it did not start, and the client is told what failed even when it cannot be taken away', async () => {
+        compliance.answer((res) => compliance.json(res, 422, JSON.stringify({ error: 'Not enough files' })));
+        await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toMatchObject({ status: 422, message: 'Not enough files' });
+        expect(release).toHaveBeenCalledExactlyOnceWith(SPEC_ID);
+        expect(notifyOrganization).not.toHaveBeenCalled();
+
+        release.mockRejectedValue(new Error('database down'));
+        vi.mocked(fetchPublicFile).mockRejectedValue(new PublicFileError('could not be fetched', 'failed'));
+        await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toBeInstanceOf(BadGatewayError);
+    });
+
+    it('is not recorded for who is not the seller of the product', async () => {
+        await expect(serviceWith().requestCertificate(as('p-other'), body())).rejects.toBeInstanceOf(ForbiddenError);
+        expect(lock).not.toHaveBeenCalled();
+    });
+
+    it('is told to who asked for it, and to nobody else', async () => {
+        const at = new Date('2026-12-01T10:00:00Z');
+        requestedBy.mockImplementation(async (_specId, partyId) => (partyId === 'p-acme' ? at : undefined));
+        expect(await serviceWith().status(as('p-acme'), SPEC_ID)).toEqual({ specId: SPEC_ID, inProgress: true, requestedAt: at });
+        expect(await serviceWith().status(as('p-other'), SPEC_ID)).toEqual({ specId: SPEC_ID, inProgress: false });
+        await expect(serviceWith().status(as(undefined), SPEC_ID)).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it('is cancelled when there is one, and a 404 tells that there was not', async () => {
+        await serviceWith().cancel(SPEC_ID);
+        expect(release).toHaveBeenCalledExactlyOnceWith(SPEC_ID);
+        release.mockResolvedValue(false);
+        await expect(serviceWith().cancel(SPEC_ID)).rejects.toBeInstanceOf(NotFoundError);
     });
 });

@@ -8,13 +8,13 @@ import { createApp } from '../bootstrap';
 import { AppConfigModule } from '../config/app-config.module';
 import { FeatureGuard } from '../features/feature.guard';
 import { LoggingModule } from '../logging/logging.module';
+import { FakeComplianceModule, keptValidations } from '../testing/fake-compliance';
 import { FakeFeaturesModule, featuresOn } from '../testing/fake-features';
-import { AS_ADMIN, AS_SELLER, LOGGED_IN, useFakeLogin } from '../testing/fake-login';
+import { AS_ADMIN, AS_ORGANISATION, AS_SELLER, LOGGED_IN, useFakeLogin } from '../testing/fake-login';
 import { FakeUpstream } from '../testing/fake-upstream';
-import { ComplianceModule } from './compliance.module';
 
 @Module({
-    imports: [AppConfigModule, LoggingModule, FakeFeaturesModule, AuthModule, ComplianceModule],
+    imports: [AppConfigModule, LoggingModule, FakeFeaturesModule, AuthModule, FakeComplianceModule],
     providers: [{ provide: APP_GUARD, useClass: FeatureGuard }]
 })
 class Root {}
@@ -61,7 +61,8 @@ afterAll(async () => {
     await tmforum.stop();
     await compliance.stop();
 });
-beforeEach(() => {
+beforeEach(async () => {
+    await keptValidations.deleteMany({});
     featuresOn.add('compliance');
     seen = [];
     stored = {
@@ -147,6 +148,44 @@ describe('POST /compliance/certificate', () => {
     it('closes everything else under /compliance', async () => {
         expect((await fetch(`${url}/compliance/other`, { headers: AS_SELLER })).status).toBe(404);
         expect((await fetch(`${url}/compliance/certificate`, { headers: AS_SELLER })).status).toBe(404);
+    });
+});
+
+const status = (headers: Record<string, string> = AS_SELLER, id = SPEC_ID) =>
+    fetch(`${url}/compliance/certificate/${encodeURIComponent(id)}`, { headers });
+const cancel = (headers: Record<string, string> = AS_ADMIN, id = SPEC_ID) =>
+    fetch(`${url}/compliance/certificate/${encodeURIComponent(id)}`, { method: 'DELETE', headers });
+
+describe('the validation in progress', () => {
+    it('is recorded when the certificate is asked for, and only the seller who asked is told', async () => {
+        expect(await (await status()).json()).toEqual({ specId: SPEC_ID, inProgress: false });
+        expect((await certificate()).status).toBe(200);
+        const mine = (await (await status()).json()) as { inProgress: boolean; requestedAt: string };
+        expect(mine.inProgress).toBe(true);
+        expect(Number.isNaN(Date.parse(mine.requestedAt))).toBe(false);
+        expect(await (await status(AS_ORGANISATION)).json()).toEqual({ specId: SPEC_ID, inProgress: false });
+    });
+
+    it('is not read without a login, nor for an id that cannot be one', async () => {
+        expect((await status({})).status).toBe(401);
+        expect((await status(AS_SELLER, '../admin')).status).toBe(400);
+    });
+
+    it('is cancelled by an administrator only, and a 404 says that there was none', async () => {
+        expect((await certificate()).status).toBe(200);
+        expect((await cancel(AS_SELLER)).status).toBe(403);
+        expect((await cancel({})).status).toBe(401);
+        expect((await status()).status).toBe(200);
+        expect(((await (await status()).json()) as { inProgress: boolean }).inProgress).toBe(true);
+        expect((await cancel()).status).toBe(204);
+        expect(((await (await status()).json()) as { inProgress: boolean }).inProgress).toBe(false);
+        expect((await cancel()).status).toBe(404);
+    });
+
+    it('is closed by the upload of the credential, which lets the seller ask again', async () => {
+        expect((await certificate()).status).toBe(200);
+        expect((await upload()).status).toBe(200);
+        expect(((await (await status()).json()) as { inProgress: boolean }).inProgress).toBe(false);
     });
 });
 
