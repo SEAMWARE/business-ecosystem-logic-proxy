@@ -21,6 +21,7 @@ const PRODUCTS = '/charging/api/assetManagement/assets/validateJob';
 const SERVICES = '/charging/api/assetManagement/assets/validateServiceJob';
 const RESOURCES = '/charging/api/assetManagement/assets/validateResourceJob';
 const OFFERINGS = '/charging/api/assetManagement/assets/offeringJob';
+const NOTIFY = '/charging/api/orderManagement/notify';
 
 /**
  * What the charging backend is told about the products, the services, the resources and the offerings of the catalog. Before a
@@ -89,8 +90,40 @@ export class ChargingAssets {
         return this.told(req, OFFERINGS, { action: 'post-update', offering });
     }
 
+    /**
+     * Asks the charging backend to send an email to an organisation. The message is sent as it is, so whoever calls has to have escaped what is not
+     * theirs. It is only a notice: a failure is logged, with the organisation and not the text, and goes no further.
+     */
+    async notifyOrganization(req: Request, organizationId: string, subject: string, message: string): Promise<void> {
+        try {
+            const response = await this.proxy.send(req, {
+                upstream: 'charging',
+                path: NOTIFY,
+                method: 'POST',
+                body: JSON.stringify({ recipient: organizationId, subject, message }),
+                ...AS_JSON,
+                search: ''
+            });
+            if (response.status >= 400) {
+                this.logger.warn(
+                    { organizationId, statusCode: response.status },
+                    'The charging backend refused to send a notification'
+                );
+            }
+        } catch (error) {
+            this.logger.warn(
+                { organizationId, err: error },
+                'The charging backend could not be asked to send a notification'
+            );
+        }
+    }
+
     /** Tells what was already written: the backend failing is logged, and goes no further. */
-    private async told(req: Request, path: string, payload: { action: string } & Record<string, unknown>): Promise<void> {
+    private async told(
+        req: Request,
+        path: string,
+        payload: { action: string } & Record<string, unknown>
+    ): Promise<void> {
         try {
             await this.call(req, path, payload, 'The charging backend could not be told');
         } catch (error) {
@@ -98,21 +131,38 @@ export class ChargingAssets {
             const [kind] = Object.keys(rest);
             const subject = kind === undefined ? undefined : rest[kind];
             this.logger.warn(
-                { action, kind, assetId: isRecord(subject) && typeof subject['id'] === 'string' ? subject['id'] : 'unknown', reason: error instanceof Error ? error.message : 'unknown error' },
+                {
+                    action,
+                    kind,
+                    assetId: isRecord(subject) && typeof subject['id'] === 'string' ? subject['id'] : 'unknown',
+                    reason: error instanceof Error ? error.message : 'unknown error'
+                },
                 'The charging backend was not told of a write that went through'
             );
         }
     }
 
     /** `payload` is `{ action, <kind> }` with the kind being product, service, resource or offering; only the action, the kind and the id are written to the log. */
-    private async call(req: Request, path: string, payload: { action: string } & Record<string, unknown>, failure: string): Promise<void> {
+    private async call(
+        req: Request,
+        path: string,
+        payload: { action: string } & Record<string, unknown>,
+        failure: string
+    ): Promise<void> {
         const { action, ...rest } = payload;
         const [kind] = Object.keys(rest);
         const subject = kind === undefined ? undefined : rest[kind];
         const id = isRecord(subject) && typeof subject['id'] === 'string' ? subject['id'] : 'not made yet';
         let response: UpstreamResponse;
         try {
-            response = await this.proxy.send(req, { upstream: 'charging', path, method: 'POST', body: JSON.stringify(payload), ...AS_JSON, search: '' });
+            response = await this.proxy.send(req, {
+                upstream: 'charging',
+                path,
+                method: 'POST',
+                body: JSON.stringify(payload),
+                ...AS_JSON,
+                search: ''
+            });
         } catch (error) {
             this.logger.warn({ action, kind, assetId: id, err: error }, 'The charging backend could not be reached');
             throw error;
@@ -120,10 +170,16 @@ export class ChargingAssets {
         if (response.status < 400) {
             return;
         }
-        this.logger.warn({ action, kind, assetId: id, statusCode: response.status }, 'The charging backend refused the request');
+        this.logger.warn(
+            { action, kind, assetId: id, statusCode: response.status },
+            'The charging backend refused the request'
+        );
         const said = parseJson(response.body);
         if (CLIENT_ERRORS.includes(response.status)) {
-            throw new DomainError(isRecord(said) && typeof said['error'] === 'string' ? said['error'] : failure, response.status);
+            throw new DomainError(
+                isRecord(said) && typeof said['error'] === 'string' ? said['error'] : failure,
+                response.status
+            );
         }
         throw new BadGatewayError(failure);
     }
