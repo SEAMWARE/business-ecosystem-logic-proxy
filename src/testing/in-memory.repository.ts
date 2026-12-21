@@ -2,10 +2,12 @@ import { Page, type PageRequest } from '../persistence/page';
 import { assertSafeFields, assertSafeFilter, isAnyOfFilter, Repository, type Filter } from '../persistence/repository';
 
 /** How two values of a field sort: numbers as numbers, texts without regard to case (as the collation of the Mongo repository does). */
+const text = (value: unknown): string =>
+    typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 const compare = (a: unknown, b: unknown): number =>
     typeof a === 'number' && typeof b === 'number'
         ? a - b
-        : String(a ?? '').localeCompare(String(b ?? ''), 'en', { sensitivity: 'accent' });
+        : text(a).localeCompare(text(b), 'en', { sensitivity: 'accent' });
 
 /** Fake for service tests; follows the same rules as the Mongoose repository, including the filter checks. */
 export class InMemoryRepository<T extends object> extends Repository<T> {
@@ -62,7 +64,7 @@ export class InMemoryRepository<T extends object> extends Repository<T> {
         const kept = (await this.find(filter)).filter(
             (entity) =>
                 request.contains === undefined ||
-                String((entity as Record<string, unknown>)[request.contains.field] ?? '')
+                text((entity as Record<string, unknown>)[request.contains.field])
                     .toLowerCase()
                     .includes(needle)
         );

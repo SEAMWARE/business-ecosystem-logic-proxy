@@ -38,6 +38,8 @@ beforeEach(async () => {
     await model.deleteMany({});
 });
 
+const ascending = <V extends string | number>(a: V, b: V): number => (a < b ? -1 : a > b ? 1 : 0);
+
 const implementations: [string, () => Repository<CartItem>][] = [
     ['in-memory', () => new InMemoryRepository<CartItem>()],
     ['mongoose', () => new CartItemRepository(model)]
@@ -222,8 +224,8 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
                 await repository.create({ user, itemId, quantity });
             }
 
-            expect((await repository.distinct('quantity')).toSorted()).toEqual([5, 7, 9]);
-            expect((await repository.distinct('user', { quantity: 5 })).toSorted()).toEqual(['ana']);
+            expect((await repository.distinct('quantity')).toSorted(ascending)).toEqual([5, 7, 9]);
+            expect((await repository.distinct('user', { quantity: 5 })).toSorted(ascending)).toEqual(['ana']);
             expect(await repository.distinct('user', { user: 'nobody' })).toEqual([]);
         });
 
@@ -254,7 +256,7 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
             const repository = build();
             await seed(repository);
 
-            expect((await repository.find({ user: ['ana', 'bob'] })).map((item) => item.itemId).toSorted()).toEqual([
+            expect((await repository.find({ user: ['ana', 'bob'] })).map((item) => item.itemId).toSorted(ascending)).toEqual([
                 '1',
                 '2',
                 '4'
@@ -300,7 +302,7 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
             const repository = build();
             await seed(repository);
 
-            expect((await repository.distinct('quantity', { user: ['ana', 'bob'] })).toSorted()).toEqual([5, 9]);
+            expect((await repository.distinct('quantity', { user: ['ana', 'bob'] })).toSorted(ascending)).toEqual([5, 9]);
             expect(await repository.updateOne({ user: ['zed', 'bob'] }, { quantity: 1 })).toBe(true);
             expect(await repository.findOne({ itemId: '2' })).toMatchObject({ quantity: 1 });
             expect(await repository.deleteMany({ user: ['ana', 'carol'] })).toBe(3);

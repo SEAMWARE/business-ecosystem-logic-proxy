@@ -156,9 +156,9 @@ const routesOf = (module: TestingModule): string[] => {
             // The routes of a base class (`TemplateController`) belong to the controllers that extend it, as Nest takes them
             const names = new Set<string>();
             for (
-                let proto: object | null = type.prototype;
+                let proto = type.prototype as object | null;
                 proto !== null && proto !== Object.prototype;
-                proto = Object.getPrototypeOf(proto)
+                proto = Object.getPrototypeOf(proto) as object | null
             ) {
                 Object.getOwnPropertyNames(proto).forEach((own) => names.add(own));
             }

@@ -10,7 +10,7 @@ import type { TemplateRecord } from './template.schema';
 export const DEFAULT_ID_PREFIX = 'default:';
 
 /** The part of an entry that is not the template: `enabled`, which is `true` unless it says otherwise. */
-const entryShape = z.object({ enabled: z.boolean().default(true) }).passthrough();
+const entryShape = z.object({ enabled: z.boolean().default(true) }).loose();
 
 /**
  * Loads the templates that the platform ships (a `<kind>.defaults` object of the configuration, by key) every time the proxy starts: each

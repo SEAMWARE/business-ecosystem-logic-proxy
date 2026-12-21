@@ -144,7 +144,7 @@ const claimProblems = (payload: JwtPayload, productId: unknown, holder: string |
         errors.push(LAUNCH_ERROR.tokenExpired);
     }
 
-    const nested = payload['verifiableCredential'] ?? payload['vc'] ?? payload;
+    const nested: unknown = payload['verifiableCredential'] ?? payload['vc'] ?? payload;
     const credential: Json = isRecord(nested) ? nested : {};
     const issuer = issuerOf(payload, credential);
     if (issuer === undefined) {
