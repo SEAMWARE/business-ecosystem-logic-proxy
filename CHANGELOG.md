@@ -1,8 +1,8 @@
 # Changelog
 
-## 12.0.0
+## 13.0.0
 
-The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 application of version 11 is gone, with `config.js`, Passport and its strategies. Each API is a controller with its routes written out, taken from what the portal calls; what is not listed is not proxied.
+The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0, the last release of the Express 4 application, which is gone, with `config.js`, Passport and its strategies. Each API is a controller with its routes written out, taken from what the portal calls; what is not listed is not proxied.
 
 ### Highlights
 
@@ -17,7 +17,25 @@ The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 app
 **Features**
 - Every feature has an `enabled` switch with its settings next to it. An administrator changes the switches at run time from the portal (`PATCH /config/features`), and the change is read by every instance within 5 seconds. The portal reads its settings from `GET /config`, which a module can extend.
 - An administrator also edits the filters of the search, the search engine setting, the default catalog and the settings of the analytics from the portal.
-- New switches: `datasets`, `apiAccess`, `blueprints`, `software`, `blogEnabled`, `complianceEnabled`, and `party.editEnabled` for `BAE_LP_EDIT_PARTY`.
+- New switches: `datasets`, `apiAccess`, `blueprints`, `software`, `blogEnabled`, `complianceEnabled`, `policyTemplates`, `credentialTemplates`, `sovereigntyAssessment` (`BAE_LP_SOVEREIGNTY_ASSESSMENT_ENABLED`), and `party.editEnabled` for `BAE_LP_EDIT_PARTY`.
+
+**Catalog and software**
+- A launch that is refused answers every requirement that is not met as a list of codes in `errors`, next to `error`, and `GET /offering/:id/launch` tells the seller of an offering whether it can be launched and what stops it. The dates of the credential are read once its signature is known to be good, and a certificate that is not trusted is a code of its own.
+- A delete takes a draft (a specification, an offering or a catalog that was never launched) away for good, and only when nothing refers to it; what was launched is retired and stays. The root categories of a deleted catalog and the support package of a software specification go with it.
+- `/software` serves the software specifications and their support package, made, changed, suspended and deleted together. The deployment definition is checked against the JSON Schema that its characteristic points to (`catalog.deploymentDefinitionSchema`), and the schemas are fetched only from the places of an allow list.
+- The catalogs are listed with the page filled by the offerings that anybody may buy, and the categories of the system (software included) are the default ones.
+
+**Templates**
+- `/policyTemplates` keeps the ODRL policies that a seller uses again, private to each owner, with placeholders whose allowed values have to be of their type. `policyTemplates.defaults` ships policies that everybody sees, read-only, and an administrator makes, changes and switches the platform's own.
+- `/credentialConfigs` keeps the credential configurations of an organization, paged, sorted and filtered by kind of credential. They can be global too (`credentialTemplates.defaults`), with the same rules as the policies.
+
+**Charging**
+- `/charging/api/assetManagement` lists, installs and removes the types of asset (plugins), reads one by its id and serves the file of an asset; a file is uploaded as multipart and the request goes on with its `Content-Length`.
+- The charging backend checks what is written about a product, a service, a resource or an offering before it is written, and is told after.
+- The proxy asks it to send an email to an organization, and an administrator can try the saved configuration of the email.
+
+**Compliance**
+- While a validation is in progress for a product specification the proxy keeps a record of it (a second request is refused with 409), tells the seller by email and lets an administrator cancel it with `DELETE /compliance/certificate/:specId`. `GET /compliance/certificate/:specId` says whether there is one. The record is removed when the certificate is uploaded, the request fails, or the specification is deleted.
 
 **Authentication**
 - The login is done by the proxy. OpenID Connect providers use `openid-client` with `state`, a `nonce` per login and PKCE; the others use OAuth2 with `state` and PKCE.
@@ -25,6 +43,8 @@ The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 app
 - The role of a certifier is `auth.roles.certifier` (`certifier` by default; `BAE_LP_OAUTH2_ORG_CERTIFIER_ROLE`), and `/config` always gives it to the portal.
 - Providers: FIWARE IDM, Keycloak, any OpenID Connect provider (discovery), GitHub, AI Market, i4Trust and the verifiable-credentials login (`vc`, below). Identity providers added by an administrator (`/IDP`) work with the external login.
 - Tokens are refreshed before they end and the refresh of one token is made once however many requests wait for it. The profile of a token is kept in memory or in MongoDB (`auth.store.type`), sealed with AES-256-GCM in MongoDB, and sessions are kept in the same store so that every instance sees them.
+- With `auth.vc.rolesFromCredential` on, the roles of the organization of a FIWARE credential come from it (off by default, as in version 11). Whatever it is, only the person of an operator gets the administrator role. `vc` is accepted as the OAuth2 provider when the SIOP login is on.
+- An unreachable identity provider answers 502, and a session whose token died goes on as anonymous, so neither logs the user out of public routes.
 - A route is private unless it says otherwise. A caller is known by `X-Auth-Token`, `Authorization: Bearer` or the session cookie, and `X-Organization` makes them act as one of their organizations.
 - `/login`, `/login/:idp`, `/auth/:idp/callback`, `/logOut` and `/logintoken`. A redirect after the login can only go to a path of this site.
 - See [docs/authentication.md](docs/authentication.md) and a page for each provider.
@@ -44,6 +64,8 @@ The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 app
 - Structured logs with `pino` (`logging.format`: `pretty` or `json`), with identifiers and never bodies or secrets, and a line for every failure of a third party.
 - HTTPS from the configuration, and security headers, protection against cross-site requests and CORS from `security.*` and `http.cors.*`.
 - The operator of the marketplace is found in the party API at start-up, with retries, and every day. It is `operator.id` (`BAE_LP_OPERATOR_ID`).
+- Metrics for Prometheus are served on a port of their own (`metrics.*`): requests by route, the calls to third parties and to identity providers, the logins, and the state of MongoDB. The request id goes to the upstreams and is in every line of the log, with the user who makes the request.
+- The image runs on a distroless base as a non-root user, and is tried before it is published.
 - The figures of the landing page are served from a cache in MongoDB with a time to live, with no schedule.
 - Lists take one `page` and `sort` convention and at most 1000 elements. Every route is documented in [docs/openapi.yaml](docs/openapi.yaml), and a test fails when a route and its documentation differ.
 - A failure at a third party is an error to the client, and the log says what was created before it.
@@ -55,7 +77,7 @@ The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 app
 - `config.js` is not read: use environment variables or a YAML file.
 - `HTTPS_PROXY` is not applied to the calls of the proxy: start Node with `NODE_USE_ENV_PROXY=1`.
 - `BAE_LP_SIOP_ALLOWED_ROLES` is not used, and `callback_url` of the query of the `vc` login is ignored.
-- The image does not collect static files, load themes or run migration scripts. It serves the compiled portal in `portal/bae-frontend`.
+- The image does not collect static files, load themes or run migration scripts. It serves the compiled portal of the `@seamware/bae-frontend` package, which is in `node_modules`; `web.staticFiles` (`BAE_WEB__STATIC_FILES`) names another directory with its `index.html`, and a directory without one is logged at start-up.
 - The charging backend is at port 8006 unless `upstreams.charging.port` says otherwise; it has no default host.
 - `jsonwebtoken` is 9: an RSA key of less than 2048 bits no longer signs or verifies (the key of the proxy for i4Trust, the keys of a verifier), and an `ES*` algorithm needs a key of its curve (`ES256` is P-256, which is the key of `BAE_LP_SIOP_PRIVATE_KEY`).
 - A portal on another origin needs that origin in `http.cors.origins` to send the cookie of the session.
@@ -65,7 +87,7 @@ The proxy is a NestJS application on Express 5 and Node.js 26. The Express 4 app
 
 The portal does not call them.
 
-- `POST /billing/order`, `POST /billing/orderRaw`
+- `POST /billing/orderRaw`
 - `/apiKeyService/*`, `/authorizeService/*`
 - `/SLAManagement/*`, `/RECManagement/*`, `/PromManagement/*`, `/REPManagement/*`
 - `/rss/*`
@@ -78,4 +100,6 @@ The portal does not call them.
 - `/logintoken` answers 401 without credentials, and gives only the fields the portal reads.
 - A GET that no route answers is the page of the portal for a browser, and a 404 for any other client.
 - `vc`: the role of a seller needs the function that grants it (version 11 gave it to any credential with create and update), and `/cert/poll` works (it never did).
-- Lists by several `lifecycleStatus` are filtered, paged and counted by the TMForum API.
+- Lists by several `lifecycleStatus` are filtered, paged and counted by the TMForum API, and a full page of a filtered list has a token even when the upstream ran out.
+- The dashboards of the analytics are a list of label, id and roles, and the portal is given the ones that its user can see.
+- A delete of a draft is a real delete (see Catalog and software); before, everything was retired.
