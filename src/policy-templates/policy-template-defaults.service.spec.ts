@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../config/app-config.service';
 import { SYSTEM_OWNER } from '../templates/system-owner';
 import { InMemoryRepository } from '../testing/in-memory.repository';
@@ -176,5 +176,42 @@ describe('the predefined policies that the platform ships', () => {
         expect(await platformRecords()).toMatchObject([
             { naturalLanguage: 'Up to {{TARGET}}', placeholders: [{ key: 'TARGET', name: 'Target', type: 'string' }] }
         ]);
+    });
+});
+
+describe('the start-up of the predefined policies', () => {
+    const started = (defaults: Record<string, unknown>) =>
+        new PolicyTemplateDefaultsService(
+            { policyTemplates: { enabled: true, defaults } } as unknown as AppConfigService,
+            kept as unknown as PolicyTemplateRepository,
+            logger as never
+        );
+
+    it('does not hold the server while the store does not answer, and goes on loading until it does', async () => {
+        vi.useFakeTimers();
+        try {
+            const service = started({ 'read-only': ENTRY });
+            vi.spyOn(kept, 'findOne').mockRejectedValueOnce(new Error('MongoDB is down'));
+
+            const start = service.onApplicationBootstrap();
+            await vi.advanceTimersByTimeAsync(1000);
+            await start;
+            expect(await platformRecords()).toEqual([]);
+
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(await platformRecords()).toHaveLength(1);
+            service.onApplicationShutdown();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('still stops the start-up for an entry that is not valid, without asking the store', async () => {
+        const findOne = vi.spyOn(kept, 'findOne');
+
+        await expect(started({ bad: { name: '' } }).onApplicationBootstrap()).rejects.toThrow(
+            'policyTemplates.defaults.bad'
+        );
+        expect(findOne).not.toHaveBeenCalled();
     });
 });

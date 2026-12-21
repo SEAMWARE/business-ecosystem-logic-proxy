@@ -1,10 +1,15 @@
-import { type OnApplicationBootstrap } from '@nestjs/common';
+import { type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { Repository } from '../persistence/repository';
 import { SYSTEM_OWNER } from './system-owner';
 import type { TemplateForm } from './template-form';
 import type { TemplateRecord } from './template.schema';
+
+/** How long the start-up waits for the first try: a store that answers is read before the server listens, one that does not is retried in the background. */
+const FIRST_TRY_MS = 1000;
+/** The wait between tries while the store does not answer. */
+const RETRY_DELAY_MS = 5000;
 
 /** What starts the id of a template that comes from the configuration, so that start-up knows which ones are its own. */
 export const DEFAULT_ID_PREFIX = 'default:';
@@ -21,7 +26,8 @@ const entryShape = z.object({ enabled: z.boolean().default(true) }).loose();
  * - what the configuration does not have any more (the entry was removed, `enabled: false` or `null`) is deleted, whatever its switch was;
  * - nothing else is touched: a template that an administrator made has a uuid for an id and is never looked at.
  * An entry that is not valid stops the start-up, with the key in the message (a wrong template is the mistake of whoever deploys it). An entry
- * that is `{}` and has nothing under it is ignored, with a warning.
+ * that is `{}` and has nothing under it is ignored, with a warning. A store that does not answer does not: the server starts and the load is
+ * tried again until it is done, as the server has to answer `/health/live` while MongoDB is down.
  *
  * A kind extends this and says where its entries are (`configKey`, `entries`), what an entry must look like (`formSchema`), what of a form is
  * stored (`contentOf`) and when a stored template differs from what the entry says (`differs`).
@@ -29,7 +35,10 @@ const entryShape = z.object({ enabled: z.boolean().default(true) }).loose();
 export abstract class TemplateDefaultsService<
     Doc extends TemplateRecord,
     Form extends TemplateForm
-> implements OnApplicationBootstrap {
+> implements OnApplicationBootstrap, OnApplicationShutdown {
+    private stopped = false;
+    private cancelWait: (() => void) | undefined;
+
     /** The key of the entries in the configuration, as it is written in the messages: `policyTemplates`. */
     protected abstract readonly configKey: string;
     /** What one is called in the log, in lower case: "predefined policy". */
@@ -49,7 +58,41 @@ export abstract class TemplateDefaultsService<
     protected abstract differs(current: Doc, content: Partial<Doc>): boolean
 
     async onApplicationBootstrap(): Promise<void> {
-        await this.apply(this.entries());
+        const entries = this.entries();
+        // What is not valid stops the start-up here, before the store is asked
+        this.wantedFrom(entries);
+        await Promise.race([this.untilApplied(entries), this.wait(FIRST_TRY_MS)]);
+    }
+
+    onApplicationShutdown(): void {
+        this.stopped = true;
+        this.cancelWait?.();
+    }
+
+    private async untilApplied(entries: Record<string, unknown>): Promise<void> {
+        for (let attempt = 1; !this.stopped; attempt += 1) {
+            try {
+                await this.apply(entries);
+                return;
+            } catch (error) {
+                this.logger.warn(
+                    { attempt, delayMs: RETRY_DELAY_MS, err: error },
+                    `The ${this.noun}s of the configuration could not be loaded, retrying`
+                );
+                await this.wait(RETRY_DELAY_MS);
+            }
+        }
+    }
+
+    private wait(ms: number): Promise<void> {
+        return new Promise((resolve) => {
+            const timer = setTimeout(resolve, ms);
+            timer.unref();
+            this.cancelWait = () => {
+                clearTimeout(timer);
+                resolve();
+            };
+        });
     }
 
     /** Makes what is in the platform's templates match the entries: see the class. */
