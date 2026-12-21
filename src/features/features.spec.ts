@@ -26,6 +26,7 @@ const staticValues = {
     blueprints: { enabled: true },
     software: { enabled: true },
     blog: { enabled: true },
+    sovereigntyAssessment: { enabled: false },
     compliance: { enabled: true }
 };
 const staticConfig = staticValues as unknown as AppConfigService;
@@ -45,6 +46,7 @@ const staticFeatures = {
     blueprints: true,
     software: true,
     blog: true,
+    sovereigntyAssessment: false,
     compliance: true,
     tenderDevButtons: false
 };

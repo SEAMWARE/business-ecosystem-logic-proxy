@@ -317,6 +317,8 @@ export const ConfigSchema = z
         dome: z.object({ enabled: booleanLike }),
         // The blog, the news and the questions of the marketplace. `/domeblog` is another name for `/blog` that exists while `dome.enabled` is on
         blog: z.object({ enabled: booleanLike }),
+        // The sovereignty assessment of an organisation: it imports the report of the EU framework's tool and can show it in its public profile
+        sovereigntyAssessment: z.object({ enabled: booleanLike }),
         // The analytics: dashboards of an Apache Superset that the portal embeds. What an administrator saves from the portal wins over
         // these values, which are the starting ones
         analytics: z.object({

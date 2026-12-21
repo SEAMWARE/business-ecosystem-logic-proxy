@@ -97,6 +97,9 @@ dome:
 blog:
   enabled: true
 
+sovereigntyAssessment:
+  enabled: false
+
 analytics:
   enabled: true
   url: ''

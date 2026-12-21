@@ -66,6 +66,7 @@ const VALUE: AppConfig = {
     operator: { id: '' },
     dome: { enabled: true },
     blog: { enabled: true },
+    sovereigntyAssessment: { enabled: false },
     analytics: {
         enabled: true,
         url: '',

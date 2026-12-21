@@ -45,6 +45,10 @@ export class AppConfigService {
         return this.value.blog;
     }
 
+    get sovereigntyAssessment(): AppConfig['sovereigntyAssessment'] {
+        return this.value.sovereigntyAssessment;
+    }
+
     get analytics(): AppConfig['analytics'] {
         return this.value.analytics;
     }
