@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { TmfModule } from '../tmf/tmf.module';
 import { CertificateController } from './certificate.controller';
 import { CertificateService } from './certificate.service';
+import { ComplianceCleanup } from './compliance-cleanup';
 import { ComplianceController } from './compliance.controller';
 import { ComplianceService } from './compliance.service';
 import { ComplianceValidationRepository } from './compliance-validation.repository';
@@ -16,7 +17,13 @@ import { ComplianceValidations } from './compliance-validations';
         MongooseModule.forFeature([{ name: ComplianceValidation.name, schema: ComplianceValidationSchema }])
     ],
     controllers: [ComplianceController, CertificateController],
-    providers: [ComplianceService, CertificateService, ComplianceValidations, ComplianceValidationRepository],
+    providers: [
+        ComplianceService,
+        CertificateService,
+        ComplianceValidations,
+        ComplianceValidationRepository,
+        ComplianceCleanup
+    ],
     exports: [ComplianceValidations]
 })
 export class ComplianceModule {}

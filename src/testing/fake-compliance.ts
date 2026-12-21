@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CertificateController } from '../compliance/certificate.controller';
 import { CertificateService } from '../compliance/certificate.service';
+import { ComplianceCleanup } from '../compliance/compliance-cleanup';
 import { ComplianceController } from '../compliance/compliance.controller';
 import { ComplianceService } from '../compliance/compliance.service';
 import { ComplianceValidationRepository } from '../compliance/compliance-validation.repository';
@@ -20,6 +21,7 @@ export const keptValidations = new InMemoryRepository<ComplianceValidation>();
         ComplianceService,
         CertificateService,
         ComplianceValidations,
+        ComplianceCleanup,
         { provide: ComplianceValidationRepository, useValue: keptValidations }
     ]
 })
