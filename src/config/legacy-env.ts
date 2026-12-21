@@ -65,6 +65,7 @@ const SWITCHES: [string, string][] = [
     ['launchValidation.enabled', 'BAE_LP_LAUNCH_VALIDATION_ENABLED'],
     ['launchValidation.allowUntrustedCertificates', 'BAE_LP_LAUNCH_VALIDATION_ALLOW_UNTRUSTED_CERTIFICATES'],
     ['tendering.devButtonsOpenClose', 'BAE_LP_TENDER_DEV_BUTTON_ENABLED'],
+    ['sovereigntyAssessment.enabled', 'BAE_LP_SOVEREIGNTY_ASSESSMENT_ENABLED'],
     ['auth.vc.enabled', 'BAE_LP_SIOP_ENABLED'],
     ['auth.vc.isRedirection', 'BAE_LP_SIOP_IS_REDIRECTION']
 ];
