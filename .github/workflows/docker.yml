@@ -12,6 +12,10 @@ on:
         required: true
         type: boolean
     secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
       REGISTRY_USERNAME:
         required: false
       REGISTRY_TOKEN:
@@ -25,8 +29,9 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      # The repository variable DOCKER_IMAGE names the image with its registry, e.g. quay.io/seamware/biz-ecosystem-logic-proxy
-      IMAGE: ${{ vars.DOCKER_IMAGE || 'quay.io/seamware/biz-ecosystem-logic-proxy' }}
+      # The repository variable DOCKER_IMAGE names the image with its registry, e.g. quay.io/seamware/biz-ecosystem-logic-proxy;
+      # without it the image is the one of Docker Hub
+      IMAGE: ${{ vars.DOCKER_IMAGE || 'fiware/biz-ecosystem-logic-proxy' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -93,8 +98,8 @@ jobs:
         uses: docker/login-action@v4
         with:
           registry: ${{ steps.registry.outputs.host }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_TOKEN }}
+          username: ${{ secrets.REGISTRY_USERNAME || secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN || secrets.DOCKERHUB_TOKEN }}
 
       # Both architectures are built every time; they are published only when asked
       - name: Build and push Docker
