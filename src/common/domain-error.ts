@@ -1,8 +1,12 @@
-/** An error whose message is meant for the client; the status says who is at fault. */
+/**
+ * An error whose message is meant for the client; the status says who is at fault. `errors` are codes, which the client can tell
+ * apart without reading the message (they are never text of the caller's).
+ */
 export class DomainError extends Error {
     constructor(
         message: string,
-        readonly status: number = 400
+        readonly status: number = 400,
+        readonly errors?: readonly string[]
     ) {
         super(message);
         this.name = new.target.name;

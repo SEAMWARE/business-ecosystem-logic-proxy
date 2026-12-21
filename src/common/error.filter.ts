@@ -38,7 +38,11 @@ export class ErrorFilter implements ExceptionFilter {
                     'The request failed at a third party or at the proxy'
                 );
             }
-            res.status(exception.status).json({ error: exception.message });
+            res.status(exception.status).json(
+                exception.errors === undefined
+                    ? { error: exception.message }
+                    : { error: exception.message, errors: exception.errors }
+            );
             return;
         }
 

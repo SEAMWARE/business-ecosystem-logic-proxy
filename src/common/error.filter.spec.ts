@@ -13,6 +13,11 @@ class ErrorsController {
         throw new DomainError('The offering is not valid');
     }
 
+    @Get('codes')
+    codes(): never {
+        throw new DomainError('It is not valid', 400, ['missingThing', 'otherThing']);
+    }
+
     @Get('missing')
     missing(): never {
         throw new NotFoundError('Offering 7 not found');
@@ -80,6 +85,10 @@ const get = async (path: string): Promise<{ status: number, body: unknown }> => 
 describe('error filter', () => {
     it('answers a domain error with its status and message', async () => {
         expect(await get('/errors/domain')).toEqual({ status: 400, body: { error: 'The offering is not valid' } });
+        expect(await get('/errors/codes')).toEqual({
+            status: 400,
+            body: { error: 'It is not valid', errors: ['missingThing', 'otherThing'] }
+        });
         expect(await get('/errors/missing')).toEqual({ status: 404, body: { error: 'Offering 7 not found' } });
         expect(await get('/errors/upstream')).toEqual({
             status: 502,
