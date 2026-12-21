@@ -1,4 +1,18 @@
-import { All, Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    All,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    HttpCode,
+    Param,
+    Post,
+    Put,
+    Query,
+    Req,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { hasRole } from '../auth/access/roles';
 import { requireUser } from '../auth/access/current-user';
@@ -46,7 +60,10 @@ export class PolicyTemplateController {
     @Get()
     @UseGuards(PolicyTemplateReaderGuard)
     list(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Page<PolicyTemplateView>> {
-        return this.policies.list(this.callerOf(req), parseRequest(policyTemplateListQuery, query, 'Validation failed'));
+        return this.policies.list(
+            this.callerOf(req),
+            parseRequest(policyTemplateListQuery, query, 'Validation failed')
+        );
     }
 
     /** What a policy can use (the actions, operators…), for the policy editor. It has to come before `:id`. */
@@ -60,16 +77,28 @@ export class PolicyTemplateController {
     @Post('validate')
     @HttpCode(200)
     @UseGuards(PolicyTemplateReaderGuard)
-    validate(@Req() req: Request, @Query() query: Record<string, unknown>, @Body(JsonObjectBodyPipe) body: string): Promise<Record<string, unknown>> {
+    validate(
+        @Req() req: Request,
+        @Query() query: Record<string, unknown>,
+        @Body(JsonObjectBodyPipe) body: string
+    ): Promise<Record<string, unknown>> {
         if (body.length > MAX_VALIDATION_CHARS) {
             throw new DomainError(`The validation is too long (at most ${MAX_VALIDATION_CHARS} characters)`, 413);
         }
-        return this.validation.validate(req, parseRequest(policyValidationForm, JSON.parse(body), 'Validation failed'), this.localOf(query));
+        return this.validation.validate(
+            req,
+            parseRequest(policyValidationForm, JSON.parse(body), 'Validation failed'),
+            this.localOf(query)
+        );
     }
 
     @Get(':id')
     @UseGuards(PolicyTemplateReaderGuard)
-    get(@Req() req: Request, @Param('id') id: string, @Query() query: Record<string, unknown>): Promise<PolicyTemplateView> {
+    get(
+        @Req() req: Request,
+        @Param('id') id: string,
+        @Query() query: Record<string, unknown>
+    ): Promise<PolicyTemplateView> {
         return this.policies.get(this.callerOf(req), id, this.localOf(query));
     }
 
@@ -82,7 +111,11 @@ export class PolicyTemplateController {
 
     @Put(':id')
     @UseGuards(AdministratorGuard)
-    replace(@Req() req: Request, @Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<PolicyTemplateView> {
+    replace(
+        @Req() req: Request,
+        @Param('id') id: string,
+        @Body(JsonObjectBodyPipe) body: string
+    ): Promise<PolicyTemplateView> {
         return this.policies.replace(this.callerOf(req), id, this.formOf(body));
     }
 

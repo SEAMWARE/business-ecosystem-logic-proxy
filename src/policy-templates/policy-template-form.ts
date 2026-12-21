@@ -138,7 +138,12 @@ export type PolicyTemplateForm = z.infer<typeof policyTemplateForm>;
  * `local=true` asks for what this contract manager's own PAP has, not the one of the remote contract management of the organisation: it is
  * for what the marketplace itself serves, like the datasets of a file. The remote is never taken from the request, only dropped.
  */
-export const localQuery = z.object({ local: z.enum(['true', 'false']).default('false').transform((value) => value === 'true') });
+export const localQuery = z.object({
+    local: z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((value) => value === 'true')
+});
 
 /** What the list is asked with: `limit` and `offset`. What else the portal sends (a sort, a search) is ignored: the contract manager has none. */
 export const policyTemplateListQuery = localQuery.extend({
@@ -172,7 +177,9 @@ export const viewOf = (found: CmTemplate, editable: boolean): PolicyTemplateView
     name: found.name,
     ...(found.description === undefined || found.description === '' ? {} : { description: found.description }),
     odrl: found.odrl,
-    ...(found.naturalLanguage === undefined || found.naturalLanguage === '' ? {} : { naturalLanguage: found.naturalLanguage }),
+    ...(found.naturalLanguage === undefined || found.naturalLanguage === ''
+        ? {}
+        : { naturalLanguage: found.naturalLanguage }),
     placeholders: found.placeholders as Placeholder[],
     editable
 });

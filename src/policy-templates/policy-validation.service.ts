@@ -28,8 +28,15 @@ export class PolicyValidationService {
     }
 
     /** The policy and the input are not logged: the input may carry a token. */
-    async validate(req: Request, form: z.infer<typeof policyValidationForm>, local = false): Promise<CmValidationResult> {
-        const result = await this.contractManager.validate(validationOf(form), local ? undefined : await this.remotes.of(req));
+    async validate(
+        req: Request,
+        form: z.infer<typeof policyValidationForm>,
+        local = false
+    ): Promise<CmValidationResult> {
+        const result = await this.contractManager.validate(
+            validationOf(form),
+            local ? undefined : await this.remotes.of(req)
+        );
         this.logger.debug(`A policy was validated: allow=${String(result.allow)}`);
         return result;
     }

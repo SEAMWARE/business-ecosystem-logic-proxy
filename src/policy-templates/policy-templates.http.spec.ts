@@ -6,7 +6,11 @@ import { AuthModule } from '../auth/auth.module';
 import { createApp } from '../bootstrap';
 import { DomainError } from '../common/domain-error';
 import { AppConfigModule } from '../config/app-config.module';
-import { ContractManagerClient, type CmTemplate, type RemoteContractManager } from '../contract-manager/contract-manager.client';
+import {
+    ContractManagerClient,
+    type CmTemplate,
+    type RemoteContractManager
+} from '../contract-manager/contract-manager.client';
 import { RemoteContractManagerResolver } from '../contract-manager/remote-contract-manager';
 import { FeatureGuard } from '../features/feature.guard';
 import { LoggingModule } from '../logging/logging.module';
@@ -16,7 +20,11 @@ import { PolicyTemplateController } from './policy-template.controller';
 import { PolicyTemplateService } from './policy-template.service';
 import { PolicyValidationService } from './policy-validation.service';
 
-const REMOTE: RemoteContractManager = { address: 'https://cm.central.example', clientId: 'did:web:acme', scope: ['templates'] };
+const REMOTE: RemoteContractManager = {
+    address: 'https://cm.central.example',
+    clientId: 'did:web:acme',
+    scope: ['templates']
+};
 
 const contractManager = {
     listTemplates: vi.fn(),
@@ -62,7 +70,12 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 let app: NestExpressApplication;
 let url: string;
 
-const call = (method: string, path: string, headers: Record<string, string> = AS_SELLER, body?: unknown): Promise<Response> =>
+const call = (
+    method: string,
+    path: string,
+    headers: Record<string, string> = AS_SELLER,
+    body?: unknown
+): Promise<Response> =>
     fetch(`${url}/policyTemplates${path}`, {
         method,
         headers: body === undefined ? headers : { ...headers, ...JSON_HEADERS },
@@ -87,7 +100,12 @@ describe('/policyTemplates', () => {
     it('does not exist while the feature is off, and asks nothing of the contract manager', async () => {
         featuresOn.clear();
         for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
-            const res = await call(method, method === 'POST' || method === 'GET' ? '' : '/x', AS_ADMIN, method === 'GET' ? undefined : {});
+            const res = await call(
+                method,
+                method === 'POST' || method === 'GET' ? '' : '/x',
+                AS_ADMIN,
+                method === 'GET' ? undefined : {}
+            );
             expect(res.status, method).toBe(404);
         }
         expect(contractManager.listTemplates).not.toHaveBeenCalled();
@@ -105,7 +123,10 @@ describe('/policyTemplates', () => {
     });
 
     describe('mappings and validation of the policy editor', () => {
-        const VALIDATION = { policy: POLICY, testRequest: { method: 'GET', host: 'api.example.com', path: '/x', protocol: 'https' } };
+        const VALIDATION = {
+            policy: POLICY,
+            testRequest: { method: 'GET', host: 'api.example.com', path: '/x', protocol: 'https' }
+        };
 
         it('are not for a buyer, and ask nothing of the contract manager', async () => {
             expect((await call('GET', '/mappings', LOGGED_IN)).status).toBe(403);
@@ -144,11 +165,19 @@ describe('/policyTemplates', () => {
 
         it('pass only what the PAP takes, and ask for a policy, and a test request or a json input but not both', async () => {
             contractManager.validate.mockResolvedValue({ allow: true });
-            await call('POST', '/validate', AS_SELLER, { ...VALIDATION, contractManagement: { address: 'https://evil.example' } });
+            await call('POST', '/validate', AS_SELLER, {
+                ...VALIDATION,
+                contractManagement: { address: 'https://evil.example' }
+            });
             expect(contractManager.validate).toHaveBeenCalledWith(VALIDATION, undefined);
             expect((await call('POST', '/validate', AS_SELLER, { testRequest: {} })).status).toBe(400);
-            expect((await call('POST', '/validate', AS_SELLER, { ...VALIDATION, jsonInput: { payload: {} } })).status).toBe(400);
-            expect((await call('POST', '/validate', AS_SELLER, { policy: POLICY, testRequest: { method: 'TRACE' } })).status).toBe(400);
+            expect(
+                (await call('POST', '/validate', AS_SELLER, { ...VALIDATION, jsonInput: { payload: {} } })).status
+            ).toBe(400);
+            expect(
+                (await call('POST', '/validate', AS_SELLER, { policy: POLICY, testRequest: { method: 'TRACE' } }))
+                    .status
+            ).toBe(400);
             expect(contractManager.validate).toHaveBeenCalledTimes(1);
         });
 
@@ -171,7 +200,9 @@ describe('/policyTemplates', () => {
         it('tell the client what is its fault (400) and what is the contract manager’s (502)', async () => {
             contractManager.validate.mockRejectedValue(new DomainError('The policy cannot be translated', 400));
             expect((await call('POST', '/validate', AS_SELLER, VALIDATION)).status).toBe(400);
-            contractManager.getMappings.mockRejectedValue(new DomainError('The contract manager is not reachable', 502));
+            contractManager.getMappings.mockRejectedValue(
+                new DomainError('The contract manager is not reachable', 502)
+            );
             expect((await call('GET', '/mappings')).status).toBe(502);
         });
     });
@@ -241,7 +272,9 @@ describe('/policyTemplates', () => {
         it('tells the client what is its fault (404) and not what is the contract manager’s', async () => {
             contractManager.getTemplate.mockRejectedValue(new DomainError('Template not found', 404));
             expect((await call('GET', '/nope')).status).toBe(404);
-            contractManager.getTemplate.mockRejectedValue(new DomainError('The contract manager is not reachable', 502));
+            contractManager.getTemplate.mockRejectedValue(
+                new DomainError('The contract manager is not reachable', 502)
+            );
             expect((await call('GET', '/a')).status).toBe(502);
         });
     });
@@ -282,7 +315,11 @@ describe('/policyTemplates', () => {
             expect((await call('PUT', '/a', AS_ADMIN, { name: 'A', odrl: POLICY })).status).toBe(200);
             expect((await call('DELETE', '/a', AS_ADMIN)).status).toBe(204);
             expect(contractManager.createTemplate.mock.calls[0]?.[1]).toEqual(REMOTE);
-            expect(contractManager.replaceTemplate).toHaveBeenCalledWith('a', expect.objectContaining({ name: 'A' }), REMOTE);
+            expect(contractManager.replaceTemplate).toHaveBeenCalledWith(
+                'a',
+                expect.objectContaining({ name: 'A' }),
+                REMOTE
+            );
             expect(contractManager.removeTemplate).toHaveBeenCalledWith('a', REMOTE);
         });
 

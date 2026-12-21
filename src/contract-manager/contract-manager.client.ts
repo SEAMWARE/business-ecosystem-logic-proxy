@@ -86,7 +86,10 @@ export class ContractManagerClient {
     }
 
     async getTemplate(id: string, remote?: RemoteContractManager): Promise<CmTemplate> {
-        return this.parse(cmTemplate, await this.call({ method: 'GET', path: `${PAP}/template/${encode(id)}`, remote }));
+        return this.parse(
+            cmTemplate,
+            await this.call({ method: 'GET', path: `${PAP}/template/${encode(id)}`, remote })
+        );
     }
 
     async createTemplate(template: CmTemplateBody, remote?: RemoteContractManager): Promise<CmTemplate> {

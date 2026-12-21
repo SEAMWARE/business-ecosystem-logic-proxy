@@ -42,7 +42,8 @@ export class PolicyTemplateService {
         const remote = await this.remoteOf(caller, query.local);
         const page = query.offset / query.limit;
         const found = await this.contractManager.listTemplates(page, query.limit, remote);
-        const next = found.length === query.limit ? await this.contractManager.listTemplates(page + 1, query.limit, remote) : [];
+        const next =
+            found.length === query.limit ? await this.contractManager.listTemplates(page + 1, query.limit, remote) : [];
         return new Page(
             found.map((one) => viewOf(one, caller.admin)),
             query.offset + found.length + next.length
@@ -79,6 +80,8 @@ export class PolicyTemplateService {
     }
 
     private where(remote: RemoteContractManager | undefined): string {
-        return remote === undefined ? 'at the contract manager' : `at the remote contract management ${new URL(remote.address).host}`;
+        return remote === undefined
+            ? 'at the contract manager'
+            : `at the remote contract management ${new URL(remote.address).host}`;
     }
 }

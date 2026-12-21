@@ -14,9 +14,13 @@ export const CONTRACT_MANAGEMENT_TARGET = 'contractManagementTarget';
 const TARGET_NAME = 'contract management target';
 
 const isTarget = (characteristic: unknown): boolean =>
-    isRecord(characteristic) && (characteristic['valueType'] === CONTRACT_MANAGEMENT_TARGET || nameOf(characteristic) === TARGET_NAME);
+    isRecord(characteristic) &&
+    (characteristic['valueType'] === CONTRACT_MANAGEMENT_TARGET || nameOf(characteristic) === TARGET_NAME);
 
-const nameOf = (characteristic: unknown): string => (isRecord(characteristic) && typeof characteristic['name'] === 'string' ? characteristic['name'].trim().toLowerCase() : '');
+const nameOf = (characteristic: unknown): string =>
+    isRecord(characteristic) && typeof characteristic['name'] === 'string'
+        ? characteristic['name'].trim().toLowerCase()
+        : '';
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? (value as unknown[]) : []);
 
@@ -77,7 +81,13 @@ export const removedCharacteristicIds = (current: Json, changes: Json): string[]
         )
     );
     return listOf(current['productSpecCharacteristic']).flatMap((characteristic) =>
-        isRecord(characteristic) && !isTarget(characteristic) && typeof characteristic['id'] === 'string' && characteristic['id'] !== '' && !kept.has(characteristic['id']) ? [characteristic['id']] : []
+        isRecord(characteristic) &&
+        !isTarget(characteristic) &&
+        typeof characteristic['id'] === 'string' &&
+        characteristic['id'] !== '' &&
+        !kept.has(characteristic['id'])
+            ? [characteristic['id']]
+            : []
     );
 };
 
@@ -92,7 +102,11 @@ export const changesLockedCharacteristics = (current: Json, changes: Json): bool
         LOCKED_VALUE_TYPES.map((type) =>
             listOf(product['productSpecCharacteristic'])
                 .filter((characteristic) => isRecord(characteristic) && characteristic['valueType'] === type)
-                .flatMap((characteristic) => listOf((characteristic as Json)['productSpecCharacteristicValue']).map((one) => (isRecord(one) ? one['value'] : undefined)))
+                .flatMap((characteristic) =>
+                    listOf((characteristic as Json)['productSpecCharacteristicValue']).map((one) =>
+                        isRecord(one) ? one['value'] : undefined
+                    )
+                )
         );
     return !isDeepStrictEqual(lockedIn(current), lockedIn(changes));
 };

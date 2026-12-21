@@ -4,7 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AppConfigService } from '../config/app-config.service';
 import { ContractManagerClient, type RemoteContractManager } from './contract-manager.client';
 
-const REMOTE: RemoteContractManager = { address: 'https://cm.central.example', clientId: 'did:web:acme', scope: ['a', 'b'] };
+const REMOTE: RemoteContractManager = {
+    address: 'https://cm.central.example',
+    clientId: 'did:web:acme',
+    scope: ['a', 'b']
+};
 const TEMPLATE = { id: 't1', name: 'T', odrl: { a: 1 }, placeholders: [] };
 
 interface Seen {
@@ -23,7 +27,11 @@ beforeAll(async () => {
         req.on('data', (chunk: Buffer) => chunks.push(chunk));
         req.on('end', () => {
             const text = Buffer.concat(chunks).toString();
-            seen.push({ method: req.method ?? '', url: req.url ?? '', body: text === '' ? undefined : JSON.parse(text) });
+            seen.push({
+                method: req.method ?? '',
+                url: req.url ?? '',
+                body: text === '' ? undefined : JSON.parse(text)
+            });
             res.statusCode = answer.status;
             res.setHeader('content-type', 'application/json');
             res.end(answer.body === undefined ? '' : JSON.stringify(answer.body));
@@ -31,7 +39,9 @@ beforeAll(async () => {
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    client = new ContractManagerClient({ policyTemplates: { enabled: true, url, timeoutMs: 2000 } } as AppConfigService);
+    client = new ContractManagerClient({
+        policyTemplates: { enabled: true, url, timeoutMs: 2000 }
+    } as AppConfigService);
 });
 afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => {
@@ -64,9 +74,21 @@ describe('ContractManagerClient', () => {
         await client.replaceTemplate('t1', body, REMOTE);
         answer = { status: 204 };
         await client.removeTemplate('t1', REMOTE);
-        expect(seen[0]).toMatchObject({ method: 'POST', url: '/pap/template', body: { template: body, contractManagement: REMOTE } });
-        expect(seen[1]).toMatchObject({ method: 'PUT', url: '/pap/template/t1', body: { template: body, contractManagement: REMOTE } });
-        expect(seen[2]).toMatchObject({ method: 'DELETE', url: '/pap/template/t1', body: { contractManagement: REMOTE } });
+        expect(seen[0]).toMatchObject({
+            method: 'POST',
+            url: '/pap/template',
+            body: { template: body, contractManagement: REMOTE }
+        });
+        expect(seen[1]).toMatchObject({
+            method: 'PUT',
+            url: '/pap/template/t1',
+            body: { template: body, contractManagement: REMOTE }
+        });
+        expect(seen[2]).toMatchObject({
+            method: 'DELETE',
+            url: '/pap/template/t1',
+            body: { contractManagement: REMOTE }
+        });
     });
 
     it('reads the mappings at its own PAP, or at the remote asked for in the query', async () => {
@@ -97,14 +119,20 @@ describe('ContractManagerClient', () => {
 
     it('tells the client what is its fault, with the reason', async () => {
         answer = { status: 400, body: { message: 'The PAP cannot translate it' } };
-        await expect(client.getTemplate('t1')).rejects.toMatchObject({ status: 400, message: 'The PAP cannot translate it' });
+        await expect(client.getTemplate('t1')).rejects.toMatchObject({
+            status: 400,
+            message: 'The PAP cannot translate it'
+        });
         answer = { status: 404, body: { message: 'No such template' } };
         await expect(client.getTemplate('t1')).rejects.toMatchObject({ status: 404 });
     });
 
     it('answers 502 to what is the contract manager’s, without its message, and 503 when the PAP is off', async () => {
         answer = { status: 500, body: { message: 'stack trace' } };
-        await expect(client.getTemplate('t1')).rejects.toMatchObject({ status: 502, message: 'The contract manager answered 500' });
+        await expect(client.getTemplate('t1')).rejects.toMatchObject({
+            status: 502,
+            message: 'The contract manager answered 500'
+        });
         answer = { status: 502, body: { message: 'remote down' } };
         await expect(client.getTemplate('t1')).rejects.toMatchObject({ status: 502 });
         answer = { status: 501, body: { message: 'PAP disabled' } };

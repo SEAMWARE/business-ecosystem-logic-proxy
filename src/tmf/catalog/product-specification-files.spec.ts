@@ -51,17 +51,25 @@ describe('ProductSpecifications: where its policies are installed', () => {
     const policy = (path: string) => ({
         name: 'policy',
         valueType: 'authorizationPolicy',
-        productSpecCharacteristicValue: [{ value: { 'odrl:permission': { 'odrl:target': { 'odrl:refinement': [{ 'odrl:rightOperand': path }] } } } }]
+        productSpecCharacteristicValue: [
+            { value: { 'odrl:permission': { 'odrl:target': { 'odrl:refinement': [{ 'odrl:rightOperand': path }] } } } }
+        ]
     });
     const targets = (product: { productSpecCharacteristic?: unknown[] }) =>
-        (product.productSpecCharacteristic ?? []).filter((one) => (one as { valueType?: string }).valueType === 'contractManagementTarget');
+        (product.productSpecCharacteristic ?? []).filter(
+            (one) => (one as { valueType?: string }).valueType === 'contractManagementTarget'
+        );
 
     it('asks for its own PAP when the policy grants a file of the file service', async () => {
         const { specifications, req } = setup();
         const product = { productSpecCharacteristic: [policy(FILE)] };
         await specifications.assertValid(req, product, null);
         expect(targets(product)).toEqual([
-            { name: 'Contract management target', valueType: 'contractManagementTarget', productSpecCharacteristicValue: [{ isDefault: true, value: 'local' }] }
+            {
+                name: 'Contract management target',
+                valueType: 'contractManagementTarget',
+                productSpecCharacteristicValue: [{ isDefault: true, value: 'local' }]
+            }
         ]);
     });
 
@@ -74,14 +82,20 @@ describe('ProductSpecifications: where its policies are installed', () => {
 
     it('does not take what the seller says about it: it is dropped, and kept only when the rule applies', async () => {
         const { specifications, req } = setup();
-        const own = { name: 'x', valueType: 'contractManagementTarget', productSpecCharacteristicValue: [{ value: 'remote' }] };
+        const own = {
+            name: 'x',
+            valueType: 'contractManagementTarget',
+            productSpecCharacteristicValue: [{ value: 'remote' }]
+        };
         const product = { productSpecCharacteristic: [policy('/datasets/mine'), own] };
         await specifications.assertValid(req, product, null);
         expect(targets(product)).toEqual([]);
         const files = { productSpecCharacteristic: [policy(FILE), own] };
         await specifications.assertValid(req, files, null);
         expect(targets(files)).toHaveLength(1);
-        expect((targets(files)[0] as { productSpecCharacteristicValue: unknown[] }).productSpecCharacteristicValue).toEqual([{ isDefault: true, value: 'local' }]);
+        expect(
+            (targets(files)[0] as { productSpecCharacteristicValue: unknown[] }).productSpecCharacteristicValue
+        ).toEqual([{ isDefault: true, value: 'local' }]);
     });
 
     it('leaves the product alone when the changes send no characteristics', async () => {
@@ -92,7 +106,12 @@ describe('ProductSpecifications: where its policies are installed', () => {
     });
 
     it('is not a characteristic that the seller removes by leaving it out of what they send', () => {
-        const current = { productSpecCharacteristic: [{ id: 't', valueType: 'contractManagementTarget' }, { id: 'c', name: 'other' }] };
+        const current = {
+            productSpecCharacteristic: [
+                { id: 't', valueType: 'contractManagementTarget' },
+                { id: 'c', name: 'other' }
+            ]
+        };
         expect(removedCharacteristicIds(current, { productSpecCharacteristic: [] })).toEqual(['c']);
     });
 });
