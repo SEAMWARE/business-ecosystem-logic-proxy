@@ -5,7 +5,7 @@ import { AuthModule } from '../../auth/auth.module';
 import { createApp } from '../../bootstrap';
 import { AppConfigModule } from '../../config/app-config.module';
 import { LoggingModule } from '../../logging/logging.module';
-import { AS_SELLER, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
+import { AS_ORGANISATION, AS_SELLER, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
 import { FakeUpstream } from '../../testing/fake-upstream';
 import { CatalogDefaults } from '../catalog/catalog-defaults';
 import { SUPPORT_SPECIFICATION } from './software-rules';
@@ -558,6 +558,58 @@ describe('the retirement of a software specification', () => {
 
         expect(res.status).toBe(409);
         expect(steps()).not.toContain('PATCH /resource/pkg-1');
+    });
+});
+
+describe('the delete of a draft software specification', () => {
+    const draft = () => reply(software({ lifecycleStatus: 'Active' }));
+
+    it('deletes it for good and then its support package', async () => {
+        world.current = draft();
+        const res = await retire();
+
+        expect(res.status).toBe(200);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification/sw-1',
+            'GET /resource',
+            'DELETE /resourceSpecification/sw-1',
+            'DELETE /resource/pkg-1'
+        ]);
+    });
+
+    it('is not deleted while a resource is made from it, and nothing is written', async () => {
+        world.current = draft();
+        world.dependents = reply([{ id: 'res-1', lifecycleStatus: 'Retired' }]);
+        const res = await retire();
+
+        expect(res.status).toBe(409);
+        expect(steps()).toEqual(['GET /resourceSpecification/sw-1', 'GET /resource']);
+    });
+
+    it('is still deleted when its support package cannot be, which is only logged', async () => {
+        world.current = draft();
+        world.packageDelete = reply({}, 500);
+        const res = await retire();
+
+        expect(res.status).toBe(200);
+        expect(steps().slice(-2)).toEqual(['DELETE /resourceSpecification/sw-1', 'DELETE /resource/pkg-1']);
+    });
+
+    it('does not touch the package when the specification cannot be deleted', async () => {
+        world.current = draft();
+        world.specPatch = reply({ error: 'refused' }, 500);
+        const res = await retire();
+
+        expect(res.status).toBe(500);
+        expect(steps()).not.toContain('DELETE /resource/pkg-1');
+    });
+
+    it('is only deleted by its owner', async () => {
+        world.current = draft();
+        const res = await retire({ ...AS_ORGANISATION });
+
+        expect(res.status).toBe(403);
+        expect(steps()).toEqual(['GET /resourceSpecification/sw-1']);
     });
 });
 

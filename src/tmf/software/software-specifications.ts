@@ -142,8 +142,19 @@ export class SoftwareSpecifications extends Specifications {
         };
     }
 
-    // A software specification has its support package to retire with it, so it is retired and not deleted whatever its state
-    protected override readonly discardsDrafts = false;
+    // A draft that is deleted takes its support package with it; the delete was made, so a package that stays is logged by the caller
+    protected override async afterDiscard(req: Request, discarded: Record<string, unknown>): Promise<void> {
+        const packageId = supportPackageOf(discarded);
+        if (packageId !== undefined) {
+            await this.call(
+                req,
+                'DELETE',
+                `/resource/${encodeURIComponent(packageId)}`,
+                undefined,
+                'The support package of a deleted software specification could not be deleted'
+            );
+        }
+    }
 
     protected override async beforeRetire(req: Request, current: Record<string, unknown>): Promise<Undo | undefined> {
         const packageId = supportPackageOf(current);
