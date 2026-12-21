@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: Tag of the image in Docker Hub
+        description: Tag of the image in the registry
         required: true
         type: string
       push:
@@ -12,9 +12,9 @@ on:
         required: true
         type: boolean
     secrets:
-      DOCKERHUB_USERNAME:
+      REGISTRY_USERNAME:
         required: false
-      DOCKERHUB_TOKEN:
+      REGISTRY_TOKEN:
         required: false
 
 permissions:
@@ -23,6 +23,10 @@ permissions:
 jobs:
   docker:
     runs-on: ubuntu-latest
+
+    env:
+      # The repository variable DOCKER_IMAGE names the image with its registry, e.g. quay.io/seamware/biz-ecosystem-logic-proxy
+      IMAGE: ${{ vars.DOCKER_IMAGE || 'quay.io/seamware/biz-ecosystem-logic-proxy' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -74,12 +78,23 @@ jobs:
         if: failure()
         run: docker logs bae-proxy || true
 
-      - name: Login to DockerHub
+      # The registry is the first part of the name when it has a dot or a port; otherwise the image is on Docker Hub
+      - name: Registry of the image
+        id: registry
+        run: |
+          first="${IMAGE%%/*}"
+          case "$first" in
+            *.*|*:*|localhost) echo "host=$first" >> "$GITHUB_OUTPUT" ;;
+            *) echo "host=docker.io" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Login to the registry
         if: inputs.push
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ${{ steps.registry.outputs.host }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
 
       # Both architectures are built every time; they are published only when asked
       - name: Build and push Docker
@@ -89,7 +104,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           context: .
           file: ./docker/Dockerfile
-          tags: fiware/biz-ecosystem-logic-proxy:${{ inputs.tag }}
+          tags: ${{ env.IMAGE }}:${{ inputs.tag }}
           push: ${{ inputs.push }}
           cache-from: type=gha
 
