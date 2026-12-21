@@ -294,9 +294,10 @@ describe('/credentialConfigs of the platform', () => {
 
     it('is refused without a credentialsType, as an own one is', async () => {
         for (const config of [{}, { claims: [] }, { credentialsType: '  ' }, { credentialsType: 5 }]) {
-            expect((await call('POST', '/platform', AS_ADMIN, { name: 'A', config })).status, JSON.stringify(config)).toBe(
-                400
-            );
+            expect(
+                (await call('POST', '/platform', AS_ADMIN, { name: 'A', config })).status,
+                JSON.stringify(config)
+            ).toBe(400);
         }
         expect(await kept.count()).toBe(0);
     });

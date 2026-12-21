@@ -17,13 +17,24 @@ export const ownerOf = (file: StoredFile | undefined): string | undefined => {
 /** The values of a characteristic of a service specification, as it comes in a request. */
 const characteristicValues = (serviceSpec: unknown, name: string): string[] => {
     const characteristics =
-        typeof serviceSpec === 'object' && serviceSpec !== null && Array.isArray((serviceSpec as { specCharacteristic?: unknown }).specCharacteristic)
+        typeof serviceSpec === 'object' &&
+        serviceSpec !== null &&
+        Array.isArray((serviceSpec as { specCharacteristic?: unknown }).specCharacteristic)
             ? ((serviceSpec as { specCharacteristic: unknown[] }).specCharacteristic as Record<string, unknown>[])
             : [];
     return characteristics
-        .filter((characteristic) => typeof characteristic === 'object' && characteristic !== null && characteristic['name'] === name)
-        .flatMap((characteristic) => (Array.isArray(characteristic['characteristicValueSpecification']) ? (characteristic['characteristicValueSpecification'] as unknown[]) : []))
-        .map((value) => (typeof value === 'object' && value !== null ? (value as { value?: unknown }).value : undefined))
+        .filter(
+            (characteristic) =>
+                typeof characteristic === 'object' && characteristic !== null && characteristic['name'] === name
+        )
+        .flatMap((characteristic) =>
+            Array.isArray(characteristic['characteristicValueSpecification'])
+                ? (characteristic['characteristicValueSpecification'] as unknown[])
+                : []
+        )
+        .map((value) =>
+            typeof value === 'object' && value !== null ? (value as { value?: unknown }).value : undefined
+        )
         .filter((value): value is string => typeof value === 'string' && value !== '');
 };
 
@@ -75,7 +86,9 @@ export class FileGuards {
         for (const id of new Set(ids)) {
             const file = await this.find(id);
             if (file !== undefined && ownerOf(file) !== partyId) {
-                throw new ForbiddenError(`The access policy grants access to the file ${id}, which is not one of your files`);
+                throw new ForbiddenError(
+                    `The access policy grants access to the file ${id}, which is not one of your files`
+                );
             }
         }
     }

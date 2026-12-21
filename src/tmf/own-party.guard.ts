@@ -21,7 +21,12 @@ export class OwnPartyGuard implements CanActivate {
             throw new DomainError('Invalid id', 400);
         }
         const user = req.user;
-        if (user !== undefined && (hasRole(user.roles, this.config.auth.roles.admin) || id === user.partyId || ('userPartyId' in user && id === user.userPartyId))) {
+        if (
+            user !== undefined &&
+            (hasRole(user.roles, this.config.auth.roles.admin) ||
+                id === user.partyId ||
+                ('userPartyId' in user && id === user.userPartyId))
+        ) {
             return true;
         }
         throw new ForbiddenError('You are not allowed to access the resources of another party');

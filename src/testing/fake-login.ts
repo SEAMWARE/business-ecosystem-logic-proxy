@@ -71,7 +71,7 @@ const fakeUser = (req: IncomingMessage): AuthenticatedUser | undefined => {
 export const useFakeLogin = (app: INestApplicationContext): void => {
     (
         app.get(RequestAuthenticator) as {
-            authenticate: (req: IncomingMessage) => Promise<AuthenticatedUser | undefined>
+            authenticate: (req: IncomingMessage) => Promise<AuthenticatedUser | undefined>;
         }
     ).authenticate = (req) => Promise.resolve(fakeUser(req));
 };

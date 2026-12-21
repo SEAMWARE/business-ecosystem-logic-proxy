@@ -8,7 +8,9 @@ import { DomainError } from '../../common/domain-error';
 export const parseEntity = <S extends z.ZodType>(schema: S, value: unknown, what: string): z.infer<S> => {
     const result = schema.safeParse(value);
     if (!result.success) {
-        const problems = result.error.issues.map((issue) => `${issue.path.join('.') || '(the value)'}: ${issue.message}`).join('; ');
+        const problems = result.error.issues
+            .map((issue) => `${issue.path.join('.') || '(the value)'}: ${issue.message}`)
+            .join('; ');
         throw new Error(`${what} is not as expected: ${problems}`);
     }
     return result.data;

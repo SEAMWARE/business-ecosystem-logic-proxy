@@ -216,10 +216,16 @@ describe('BlogService: when it starts', () => {
 
     it('waits for the database before it reads the entries, and does not hold the start while it waits', async () => {
         let connect: () => void = () => undefined;
-        const mongo = { whenUp: () => new Promise<void>((resolve) => (connect = resolve)) } as unknown as MongoConnectionService;
+        const mongo = {
+            whenUp: () => new Promise<void>((resolve) => (connect = resolve))
+        } as unknown as MongoConnectionService;
         const entries = new MemoryEntries();
         entries.records = [record({ title: 'Late' })];
-        const service = new BlogService(entries as unknown as BlogRepository, { blog: { enabled: true } } as AppConfigService, mongo);
+        const service = new BlogService(
+            entries as unknown as BlogRepository,
+            { blog: { enabled: true } } as AppConfigService,
+            mongo
+        );
 
         service.onApplicationBootstrap();
         await new Promise((resolve) => setTimeout(resolve, 10));

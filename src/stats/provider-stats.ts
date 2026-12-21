@@ -78,7 +78,10 @@ export class ProviderStats {
     private async read(organizationId: string): Promise<Kept> {
         const counted = await Promise.all(
             RESOURCES.map(async ({ key, upstream, path }) => {
-                const items = await this.reader.all(upstream, path, { 'relatedParty.id': organizationId, fields: 'lifecycleStatus' });
+                const items = await this.reader.all(upstream, path, {
+                    'relatedParty.id': organizationId,
+                    fields: 'lifecycleStatus'
+                });
                 return [key, count(items)] as const;
             })
         );

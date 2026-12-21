@@ -64,8 +64,8 @@ export abstract class TemplateService<
         private readonly noun: string,
         private readonly platformOwner?: string
     ) {}
-    protected abstract viewOf(kept: Doc): Omit<View, PlatformKey>
-    protected abstract contentOf(form: Form): Partial<Doc>
+    protected abstract viewOf(kept: Doc): Omit<View, PlatformKey>;
+    protected abstract contentOf(form: Form): Partial<Doc>;
     protected filterOf(_query: Query): Filter<Doc> {
         return {};
     }

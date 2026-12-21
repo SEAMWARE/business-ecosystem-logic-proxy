@@ -1,6 +1,13 @@
 import type { IdentityClaims } from '../profile/user-profile';
 import { organizationsOf, rolesOf, text } from './claim-readers';
-import type { IdentityProvider, IdentityTokens, LoginCapable, LoginChecks, LoginOutcome, LoginStart } from './identity-provider';
+import type {
+    IdentityProvider,
+    IdentityTokens,
+    LoginCapable,
+    LoginChecks,
+    LoginOutcome,
+    LoginStart
+} from './identity-provider';
 import { IdpError, requestJson, tokensOf, idpFetch, type Fetcher } from './idp-http';
 import { jwtPayload } from './jwt-payload';
 import { JwksVerifier } from './jwks-verifier';
@@ -97,15 +104,26 @@ export class OidcDiscoverProvider implements IdentityProvider, LoginCapable {
         const { tokenEndpoint } = await this.discover();
         const { clientId, clientSecret, tokenAuthMethod } = this.options;
         const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken });
-        const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+        const headers: Record<string, string> = {
+            'content-type': 'application/x-www-form-urlencoded',
+            accept: 'application/json'
+        };
         if (tokenAuthMethod === 'client_secret_basic') {
             // The credentials are form-encoded before they are joined (RFC 6749, 2.3.1)
-            headers['authorization'] = `Basic ${Buffer.from(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`).toString('base64')}`;
+            headers['authorization'] =
+                `Basic ${Buffer.from(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`).toString('base64')}`;
         } else {
             form.set('client_id', clientId);
             form.set('client_secret', clientSecret);
         }
-        return tokensOf(await requestJson(this.fetcher, tokenEndpoint, { method: 'POST', headers, body: form }, this.options.timeoutMs));
+        return tokensOf(
+            await requestJson(
+                this.fetcher,
+                tokenEndpoint,
+                { method: 'POST', headers, body: form },
+                this.options.timeoutMs
+            )
+        );
     }
 
     /** The claims of the ID token of a login, which the login has already validated. */
@@ -117,7 +135,10 @@ export class OidcDiscoverProvider implements IdentityProvider, LoginCapable {
         const { credentialPolicy } = this.options;
         if (credentialPolicy !== undefined) {
             try {
-                return { ...claimsFromCredential(claims, credentialPolicy), ...(typeof claims['exp'] === 'number' ? { expire: claims['exp'] } : {}) };
+                return {
+                    ...claimsFromCredential(claims, credentialPolicy),
+                    ...(typeof claims['exp'] === 'number' ? { expire: claims['exp'] } : {})
+                };
             } catch (error) {
                 if (!(error instanceof NoCredentialError)) {
                     throw error;
@@ -131,7 +152,9 @@ export class OidcDiscoverProvider implements IdentityProvider, LoginCapable {
         const username = text(claims['preferred_username']) ?? text(claims['username']) ?? id;
         const displayName = text(claims['name']) ?? text(claims['preferred_username']) ?? text(claims['username']);
         const email = text(claims['email']);
-        const given = Array.isArray(claims['roles']) ? claims['roles'].map((role: unknown) => (typeof role === 'string' ? { name: role } : role)) : [];
+        const given = Array.isArray(claims['roles'])
+            ? claims['roles'].map((role: unknown) => (typeof role === 'string' ? { name: role } : role))
+            : [];
         const roles = rolesOf(given);
         const fallback = this.options.defaultRole ?? this.options.sellerRole;
 
@@ -164,7 +187,12 @@ export class OidcDiscoverProvider implements IdentityProvider, LoginCapable {
     private async loadDiscovery(): Promise<Discovered> {
         const base = (this.options.discoveryUrl ?? this.options.issuerUrl) as string;
         const url = base.includes('/.well-known/') ? base : `${base.replace(/\/+$/, '')}${WELL_KNOWN}`;
-        const document = await requestJson(this.fetcher, url, { headers: { accept: 'application/json' } }, this.options.timeoutMs);
+        const document = await requestJson(
+            this.fetcher,
+            url,
+            { headers: { accept: 'application/json' } },
+            this.options.timeoutMs
+        );
         const issuer = text(document['issuer']);
         const jwksUri = text(document['jwks_uri']);
         const tokenEndpoint = text(document['token_endpoint']);

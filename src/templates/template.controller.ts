@@ -58,13 +58,18 @@ export abstract class TemplateController<Form, ListQuery, View> {
     /** Who makes the request: the identity it acts as and, for a kind with templates of the platform, whether it is an administrator. */
     protected actingOf(req: Request): Acting {
         const ownerId = ownerOf(req);
-        return this.config === undefined ? ownerId : { ownerId, admin: hasRole(requireUser(req).roles, this.config.auth.roles.admin) };
+        return this.config === undefined
+            ? ownerId
+            : { ownerId, admin: hasRole(requireUser(req).roles, this.config.auth.roles.admin) };
     }
 
     /** One page, as `limit`, `offset`, `sort` and the filters of the kind ask; the interceptor puts how many there are in all in `X-Total-Count`. */
     @Get()
     async list(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Page<View>> {
-        return this.templates.list(this.actingOf(req), parseRequest(this.listQuerySchema, query, 'Validation failed') as ListQuery);
+        return this.templates.list(
+            this.actingOf(req),
+            parseRequest(this.listQuerySchema, query, 'Validation failed') as ListQuery
+        );
     }
 
     @Get(':id')
@@ -75,12 +80,19 @@ export abstract class TemplateController<Form, ListQuery, View> {
     @Post()
     @HttpCode(201)
     async create(@Req() req: Request, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
-        return this.templates.create(this.actingOf(req), parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
+        return this.templates.create(
+            this.actingOf(req),
+            parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form
+        );
     }
 
     @Put(':id')
     async replace(@Req() req: Request, @Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
-        return this.templates.replace(this.actingOf(req), id, parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
+        return this.templates.replace(
+            this.actingOf(req),
+            id,
+            parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form
+        );
     }
 
     @Delete(':id')
@@ -106,7 +118,11 @@ export abstract class TemplateController<Form, ListQuery, View> {
     /** Switches a template of the platform on or off for everybody; only an administrator (the guard answers before the body is read). */
     @Patch(':id/enabled')
     @UseGuards(AdministratorGuard)
-    async setEnabled(@Req() req: Request, @Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
+    async setEnabled(
+        @Req() req: Request,
+        @Param('id') id: string,
+        @Body(JsonObjectBodyPipe) body: string
+    ): Promise<View> {
         const { enabled } = parseRequest(enabledForm, JSON.parse(body), 'Validation failed');
         return this.templates.setEnabled(this.actingOf(req), id, enabled);
     }

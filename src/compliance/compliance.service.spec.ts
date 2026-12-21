@@ -32,8 +32,8 @@ const organization = {
 };
 
 const compliance = new FakeUpstream();
-let answers: Record<string, { status: number, body: unknown }>;
-const send = vi.fn(async (_req: Request, target: { upstream: string, path: string }) => {
+let answers: Record<string, { status: number; body: unknown }>;
+const send = vi.fn(async (_req: Request, target: { upstream: string; path: string }) => {
     const answer = answers[`${target.upstream} ${target.path}`] ?? { status: 404, body: {} };
     return { status: answer.status, headers: new Headers(), body: JSON.stringify(answer.body) };
 });
@@ -206,7 +206,9 @@ describe('ComplianceService: the validation in progress', () => {
         };
         await serviceWith().requestCertificate(as('p-acme'), body());
         expect(lock).toHaveBeenCalledExactlyOnceWith(SPEC_ID, 'p-acme');
-        expect(lock.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(fetchPublicFile).mock.invocationCallOrder[0] ?? Infinity);
+        expect(lock.mock.invocationCallOrder[0]).toBeLessThan(
+            vi.mocked(fetchPublicFile).mock.invocationCallOrder[0] ?? Infinity
+        );
         expect(release).not.toHaveBeenCalled();
         const [, organizationId, subject, message] = notifyOrganization.mock.calls[0] ?? [];
         expect(organizationId).toBe('p-acme');
@@ -225,7 +227,10 @@ describe('ComplianceService: the validation in progress', () => {
 
     it('is taken away when it did not start, and the client is told what failed even when it cannot be taken away', async () => {
         compliance.answer((res) => compliance.json(res, 422, JSON.stringify({ error: 'Not enough files' })));
-        await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toMatchObject({ status: 422, message: 'Not enough files' });
+        await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toMatchObject({
+            status: 422,
+            message: 'Not enough files'
+        });
         expect(release).toHaveBeenCalledExactlyOnceWith(SPEC_ID);
         expect(notifyOrganization).not.toHaveBeenCalled();
 
@@ -242,7 +247,11 @@ describe('ComplianceService: the validation in progress', () => {
     it('is told to who asked for it, and to nobody else', async () => {
         const at = new Date('2026-12-01T10:00:00Z');
         requestedBy.mockImplementation(async (_specId, partyId) => (partyId === 'p-acme' ? at : undefined));
-        expect(await serviceWith().status(as('p-acme'), SPEC_ID)).toEqual({ specId: SPEC_ID, inProgress: true, requestedAt: at });
+        expect(await serviceWith().status(as('p-acme'), SPEC_ID)).toEqual({
+            specId: SPEC_ID,
+            inProgress: true,
+            requestedAt: at
+        });
         expect(await serviceWith().status(as('p-other'), SPEC_ID)).toEqual({ specId: SPEC_ID, inProgress: false });
         await expect(serviceWith().status(as(undefined), SPEC_ID)).rejects.toBeInstanceOf(ForbiddenError);
     });

@@ -2,7 +2,8 @@ import type { ProfileOrganization, ProfileRole } from '../profile/user-profile';
 
 type Json = Record<string, unknown>;
 
-export const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+export const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined;
 
 export const rolesOf = (value: unknown): ProfileRole[] =>
     (Array.isArray(value) ? value : []).flatMap((role: unknown) => {
@@ -16,5 +17,14 @@ export const organizationsOf = (value: unknown): ProfileOrganization[] =>
         const org = typeof entry === 'object' && entry !== null ? (entry as Json) : {};
         const id = text(org['id']);
         const country = text(org['country']);
-        return id === undefined ? [] : [{ id, name: text(org['name']) ?? id, roles: rolesOf(org['roles']), ...(country === undefined ? {} : { country }) }];
+        return id === undefined
+            ? []
+            : [
+                  {
+                      id,
+                      name: text(org['name']) ?? id,
+                      roles: rolesOf(org['roles']),
+                      ...(country === undefined ? {} : { country })
+                  }
+              ];
     });

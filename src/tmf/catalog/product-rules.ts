@@ -5,12 +5,19 @@ type Json = Record<string, unknown>;
 
 const COMPLIANCE = 'compliance:vc';
 
-const nameOf = (characteristic: unknown): string => (isRecord(characteristic) && typeof characteristic['name'] === 'string' ? characteristic['name'].trim().toLowerCase() : '');
+const nameOf = (characteristic: unknown): string =>
+    isRecord(characteristic) && typeof characteristic['name'] === 'string'
+        ? characteristic['name'].trim().toLowerCase()
+        : '';
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? (value as unknown[]) : []);
 
 /** Whether a range goes from a value that is not below where it ends, which is no range. */
-const isEmptyRange = (value: unknown): boolean => isRecord(value) && 'valueFrom' in value && 'valueTo' in value && Number(value['valueFrom']) >= Number(value['valueTo']);
+const isEmptyRange = (value: unknown): boolean =>
+    isRecord(value) &&
+    'valueFrom' in value &&
+    'valueTo' in value &&
+    Number(value['valueFrom']) >= Number(value['valueTo']);
 
 const isRange = (value: unknown): boolean => isRecord(value) && 'valueFrom' in value && 'valueTo' in value;
 
@@ -27,7 +34,11 @@ export const validCharacteristics = (characteristics: unknown, previous: unknown
     const ids = new Set<unknown>();
     const credentials: unknown[] = [];
     for (const characteristic of characteristics as unknown[]) {
-        if (!isRecord(characteristic) || names.has(characteristic['name']) || (characteristic['id'] && ids.has(characteristic['id']))) {
+        if (
+            !isRecord(characteristic) ||
+            names.has(characteristic['name']) ||
+            (characteristic['id'] && ids.has(characteristic['id']))
+        ) {
             return false;
         }
         if (nameOf(characteristic) === COMPLIANCE) {
@@ -42,7 +53,8 @@ export const validCharacteristics = (characteristics: unknown, previous: unknown
             ids.add(characteristic['id']);
         }
     }
-    const before = previous === null ? null : previous.filter((characteristic) => nameOf(characteristic) === COMPLIANCE);
+    const before =
+        previous === null ? null : previous.filter((characteristic) => nameOf(characteristic) === COMPLIANCE);
     return before === null ? credentials.length === 0 : isDeepStrictEqual(credentials, before);
 };
 
@@ -51,8 +63,17 @@ export const removedCharacteristicIds = (current: Json, changes: Json): string[]
     if (!Array.isArray(changes['productSpecCharacteristic'])) {
         return [];
     }
-    const kept = new Set(listOf(changes['productSpecCharacteristic']).flatMap((characteristic) => (isRecord(characteristic) && characteristic['id'] ? [characteristic['id']] : [])));
+    const kept = new Set(
+        listOf(changes['productSpecCharacteristic']).flatMap((characteristic) =>
+            isRecord(characteristic) && characteristic['id'] ? [characteristic['id']] : []
+        )
+    );
     return listOf(current['productSpecCharacteristic']).flatMap((characteristic) =>
-        isRecord(characteristic) && typeof characteristic['id'] === 'string' && characteristic['id'] !== '' && !kept.has(characteristic['id']) ? [characteristic['id']] : []
+        isRecord(characteristic) &&
+        typeof characteristic['id'] === 'string' &&
+        characteristic['id'] !== '' &&
+        !kept.has(characteristic['id'])
+            ? [characteristic['id']]
+            : []
     );
 };

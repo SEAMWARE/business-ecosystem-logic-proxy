@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { ConnectionStates, type Connection } from 'mongoose';
-import { DuplicateRecordError, PlatformRecords, type PlatformCollection, type PlatformRecord } from './platform-records';
+import {
+    DuplicateRecordError,
+    PlatformRecords,
+    type PlatformCollection,
+    type PlatformRecord
+} from './platform-records';
 
 const DUPLICATE_KEY = 11000;
 

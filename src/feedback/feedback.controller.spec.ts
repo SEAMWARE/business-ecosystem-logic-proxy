@@ -14,7 +14,12 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 let app: NestExpressApplication;
 let url: string;
 
-const send = (body: unknown): Promise<Response> => fetch(`${url}/feedback`, { method: 'POST', headers: JSON_HEADERS, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const send = (body: unknown): Promise<Response> =>
+    fetch(`${url}/feedback`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: typeof body === 'string' ? body : JSON.stringify(body)
+    });
 
 beforeAll(async () => {
     app = await createApp(Root);
@@ -51,7 +56,18 @@ describe('POST /feedback', () => {
     });
 
     it('refuses a rating that is not a whole number from 1 to 5, a text that is too long and a body that is not an object', async () => {
-        const bodies = [{}, { rating: 0 }, { rating: 6 }, { rating: 2.5 }, { rating: '3' }, { rating: 3, description: 'x'.repeat(10001) }, { rating: 3, type: 'x'.repeat(101) }, { rating: 3, type: { $ne: 1 } }, '[1]', 'not json'];
+        const bodies = [
+            {},
+            { rating: 0 },
+            { rating: 6 },
+            { rating: 2.5 },
+            { rating: '3' },
+            { rating: 3, description: 'x'.repeat(10001) },
+            { rating: 3, type: 'x'.repeat(101) },
+            { rating: 3, type: { $ne: 1 } },
+            '[1]',
+            'not json'
+        ];
 
         for (const body of bodies) {
             expect((await send(body)).status, JSON.stringify(body)).toBe(400);

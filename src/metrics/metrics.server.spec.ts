@@ -14,10 +14,17 @@ const freePort = (): Promise<number> =>
     });
 
 const logger = { setContext: vi.fn(), info: vi.fn(), error: vi.fn() };
-const metrics = { render: vi.fn().mockResolvedValue('# HELP x\nx 1\n'), contentType: () => 'text/plain; version=0.0.4' };
+const metrics = {
+    render: vi.fn().mockResolvedValue('# HELP x\nx 1\n'),
+    contentType: () => 'text/plain; version=0.0.4'
+};
 
 const serverFor = (config: object): MetricsServer =>
-    new MetricsServer({ metrics: config } as unknown as AppConfigService, metrics as unknown as MetricsService, logger as unknown as PinoLogger);
+    new MetricsServer(
+        { metrics: config } as unknown as AppConfigService,
+        metrics as unknown as MetricsService,
+        logger as unknown as PinoLogger
+    );
 
 describe('MetricsServer', () => {
     let running: MetricsServer | undefined;

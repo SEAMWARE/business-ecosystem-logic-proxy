@@ -14,18 +14,29 @@ class Root {}
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const ANA = { ...LOGGED_IN, ...JSON_HEADERS };
 const ROOT = { ...AS_ADMIN, ...JSON_HEADERS };
-const OFFERING = { id: 'urn:ngsi-ld:product-offering:1', name: 'Weather API', options: { pricing: { id: 'p-1' } }, termsAccepted: true };
+const OFFERING = {
+    id: 'urn:ngsi-ld:product-offering:1',
+    name: 'Weather API',
+    options: { pricing: { id: 'p-1' } },
+    termsAccepted: true
+};
 
 let app: NestExpressApplication;
 let url: string;
 
-const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: unknown } = {}): Promise<Response> =>
+const call = (
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: unknown } = {}
+): Promise<Response> =>
     fetch(`${url}${path}`, {
         method: init.method ?? 'GET',
         headers: init.headers ?? ANA,
-        ...(init.body === undefined ? {} : { body: typeof init.body === 'string' ? init.body : JSON.stringify(init.body) })
+        ...(init.body === undefined
+            ? {}
+            : { body: typeof init.body === 'string' ? init.body : JSON.stringify(init.body) })
     });
-const add = (item: unknown, headers = ANA): Promise<Response> => call('/shoppingCart/item/', { method: 'POST', headers, body: item });
+const add = (item: unknown, headers = ANA): Promise<Response> =>
+    call('/shoppingCart/item/', { method: 'POST', headers, body: item });
 
 beforeAll(async () => {
     Object.assign(process.env, { BAE_LIMITS__CART_ITEMS: '3' });
@@ -57,13 +68,35 @@ describe('the shopping cart', () => {
     });
 
     it('is private', async () => {
-        for (const [method, path] of [['GET', '/shoppingCart/item/'], ['POST', '/shoppingCart/item/'], ['DELETE', '/shoppingCart/item/x'], ['POST', '/shoppingCart/empty/']]) {
-            expect((await call(path as string, { method: method as string, headers: JSON_HEADERS, body: method === 'POST' ? '{}' : undefined })).status).toBe(401);
+        for (const [method, path] of [
+            ['GET', '/shoppingCart/item/'],
+            ['POST', '/shoppingCart/item/'],
+            ['DELETE', '/shoppingCart/item/x'],
+            ['POST', '/shoppingCart/empty/']
+        ]) {
+            expect(
+                (
+                    await call(path as string, {
+                        method: method as string,
+                        headers: JSON_HEADERS,
+                        body: method === 'POST' ? '{}' : undefined
+                    })
+                ).status
+            ).toBe(401);
         }
     });
 
     it('refuses an item that is not an object, has no id or has one that is not usable as an address', async () => {
-        for (const body of ['not json', '[]', '{}', '{"id":""}', '{"id":7}', '{"id":{"$ne":"x"}}', '{"id":"a b"}', '{"id":"../x"}']) {
+        for (const body of [
+            'not json',
+            '[]',
+            '{}',
+            '{"id":""}',
+            '{"id":7}',
+            '{"id":{"$ne":"x"}}',
+            '{"id":"a b"}',
+            '{"id":"../x"}'
+        ]) {
             expect((await add(body)).status, body).toBe(400);
         }
         expect(await cartItems.count()).toBe(0);
@@ -89,7 +122,7 @@ describe('the shopping cart', () => {
         expect((await call('/shoppingCart/item/a%20b', { method: 'DELETE' })).status).toBe(400);
     });
 
-    it('empties the cart of the caller and nobody else\'s', async () => {
+    it("empties the cart of the caller and nobody else's", async () => {
         await add({ id: 'o-1' });
         await add({ id: 'o-2' });
         await add({ id: 'o-1' }, ROOT);

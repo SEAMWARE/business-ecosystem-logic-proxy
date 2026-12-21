@@ -37,7 +37,13 @@ interface Seen {
     headers: Record<string, string | string[] | undefined>;
 }
 
-const item = (id: string, seller: object, state = 'acknowledged') => ({ id, state, action: 'add', productOffering: { id: 'o-1' }, product: { relatedParty: [seller] } });
+const item = (id: string, seller: object, state = 'acknowledged') => ({
+    id,
+    state,
+    action: 'add',
+    productOffering: { id: 'o-1' },
+    product: { relatedParty: [seller] }
+});
 const order = (extra: object = {}) =>
     JSON.stringify({
         id: 'urn:ngsi-ld:product-order:1',
@@ -49,7 +55,13 @@ const order = (extra: object = {}) =>
         ...extra
     });
 const NEW_ORDER = (extra: object = {}) =>
-    JSON.stringify({ relatedParty: [ANA], billingAccount: { id: 'ba-1', href: 'forged' }, priority: '4', productOrderItem: [{ id: 'i-1', action: 'add', productOffering: { id: 'o-1' }, product: {} }], ...extra });
+    JSON.stringify({
+        relatedParty: [ANA],
+        billingAccount: { id: 'ba-1', href: 'forged' },
+        priority: '4',
+        productOrderItem: [{ id: 'i-1', action: 'add', productOffering: { id: 'o-1' }, product: {} }],
+        ...extra
+    });
 
 let app: NestExpressApplication;
 let url: string;
@@ -88,7 +100,10 @@ beforeEach(() => {
     seen = [];
     current = { status: 200, body: order() };
     written = { status: 200, body: order() };
-    offering = { status: 200, body: JSON.stringify({ id: 'o-1', relatedParty: [SHOP, { id: 'p-shop', role: 'SellerOperator' }] }) };
+    offering = {
+        status: 200,
+        body: JSON.stringify({ id: 'o-1', relatedParty: [SHOP, { id: 'p-shop', role: 'SellerOperator' }] })
+    };
     bundled = { status: 200, body: JSON.stringify({ relatedParty: [SHOP] }) };
     specification = { status: 200, body: JSON.stringify({ relatedParty: [SHOP] }) };
     account = { status: 200, body: JSON.stringify({ id: 'ba-1', relatedParty: [{ id: 'p-ana', role: 'Seller' }] }) };
@@ -97,7 +112,13 @@ beforeEach(() => {
     upstream.answer((res) => {
         const request = upstream.seen;
         const target = new URL(`http://x${request?.url ?? ''}`);
-        seen.push({ method: request?.method, path: target.pathname, search: target.search, body: request?.body ?? '', headers: request?.headers ?? {} });
+        seen.push({
+            method: request?.method,
+            path: target.pathname,
+            search: target.search,
+            body: request?.body ?? '',
+            headers: request?.headers ?? {}
+        });
         let reply: Reply = { status: 404, body: '{}' };
         if (target.pathname.startsWith(CHARGING)) {
             reply = charging(target.pathname);
@@ -112,25 +133,39 @@ beforeEach(() => {
         } else if (target.pathname.startsWith(ACCOUNT)) {
             reply = account;
         } else if (target.pathname.startsWith(`${PARTY}/`)) {
-            reply = { status: 200, body: JSON.stringify({ externalReference: [{ externalReferenceType: 'idm_id', name: 'shop-idm' }] }) };
+            reply = {
+                status: 200,
+                body: JSON.stringify({ externalReference: [{ externalReferenceType: 'idm_id', name: 'shop-idm' }] })
+            };
         }
         upstream.json(res, reply.status, reply.body);
     });
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const ana = (extra: Record<string, string> = JSON_HEADERS) => ({ ...LOGGED_IN, ...extra });
 const seller = (extra: Record<string, string> = JSON_HEADERS) => ({ ...AS_SELLER, ...extra });
-const sentTo = (method: string, path: string): Seen | undefined => seen.find((request) => request.method === method && request.path.startsWith(path));
-const bodyOf = (request: Seen | undefined): Record<string, unknown> => JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
+const sentTo = (method: string, path: string): Seen | undefined =>
+    seen.find((request) => request.method === method && request.path.startsWith(path));
+const bodyOf = (request: Seen | undefined): Record<string, unknown> =>
+    JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
 const ID = 'urn:ngsi-ld:product-order:1';
-const post = (headers: Record<string, string>, body = NEW_ORDER()) => call('/ordering/productOrder', { method: 'POST', headers, body });
-const patch = (headers: Record<string, string>, body: object) => call(`/ordering/productOrder/${ID}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+const post = (headers: Record<string, string>, body = NEW_ORDER()) =>
+    call('/ordering/productOrder', { method: 'POST', headers, body });
+const patch = (headers: Record<string, string>, body: object) =>
+    call(`/ordering/productOrder/${ID}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
 
 describe('GET /ordering/productOrder, the list', () => {
     it('is the list of the caller as a customer: every filter goes on, then the party and its role, whatever the client said', async () => {
-        const res = await call('/ordering/productOrder?limit=6&offset=0&state=acknowledged,completed&sort=-orderDate&relatedParty.id=p-victim&relatedParty.role=Anything', { headers: LOGGED_IN });
+        const res = await call(
+            '/ordering/productOrder?limit=6&offset=0&state=acknowledged,completed&sort=-orderDate&relatedParty.id=p-victim&relatedParty.role=Anything',
+            { headers: LOGGED_IN }
+        );
 
         expect(res.status).toBe(200);
         expect([...new URLSearchParams(seen[0]?.search).entries()]).toEqual([
@@ -199,7 +234,9 @@ describe('GET /ordering/productOrder/:id', () => {
     });
 
     it('gives a seller the items that are theirs, and nobody else the order', async () => {
-        const mine = (await (await call(`/ordering/productOrder/${ID}`, { headers: AS_SELLER })).json()) as { productOrderItem: { id: string }[] };
+        const mine = (await (await call(`/ordering/productOrder/${ID}`, { headers: AS_SELLER })).json()) as {
+            productOrderItem: { id: string }[];
+        };
         current = { status: 200, body: order({ relatedParty: [OTHER] }) };
 
         expect(mine.productOrderItem.map((i) => i.id)).toEqual(['i-1']);
@@ -216,7 +253,10 @@ describe('GET /ordering/productOrder/:id', () => {
 
 describe('POST /ordering/productOrder', () => {
     it('is made with the parties that the proxy finds, never the ones the client sent', async () => {
-        const res = await post({ ...ana(), 'x-terms-accepted': 'true' }, NEW_ORDER({ id: 'forged', state: 'completed', note: [{ text: 'x' }] }));
+        const res = await post(
+            { ...ana(), 'x-terms-accepted': 'true' },
+            NEW_ORDER({ id: 'forged', state: 'completed', note: [{ text: 'x' }] })
+        );
 
         expect(res.status).toBe(200);
         const sent = bodyOf(sentTo('POST', ORDERING));
@@ -228,8 +268,13 @@ describe('POST /ordering/productOrder', () => {
         expect(sent['id']).toBeUndefined();
         expect(sent['state']).toBeUndefined();
         expect(sent['note']).toBeUndefined();
-        const [product] = (sent['productOrderItem'] as { product: { relatedParty: Record<string, unknown>[] } }[]).map((i) => i.product);
-        expect(product?.relatedParty.map((p) => [p['id'], p['role']])).toEqual([['p-ana', 'Buyer'], ['p-shop', 'Seller']]);
+        const [product] = (sent['productOrderItem'] as { product: { relatedParty: Record<string, unknown>[] } }[]).map(
+            (i) => i.product
+        );
+        expect(product?.relatedParty.map((p) => [p['id'], p['role']])).toEqual([
+            ['p-ana', 'Buyer'],
+            ['p-shop', 'Seller']
+        ]);
         expect(product?.relatedParty[0]?.['href']).toMatch(/\/party\/individual\/p-ana$/);
     });
 
@@ -247,7 +292,21 @@ describe('POST /ordering/productOrder', () => {
 
     it('keeps every seller once, and no party that the client put in the product', async () => {
         offering = { status: 200, body: JSON.stringify({ relatedParty: [SHOP, SHOP, OTHER] }) };
-        const forged = NEW_ORDER({ productOrderItem: [{ id: 'i-1', productOffering: { id: 'o-1' }, product: { relatedParty: [{ id: 'p-evil', role: 'Seller' }, { id: 'p-ana', role: 'Buyer' }, { id: 'p-ana', role: 'Buyer' }] } }] });
+        const forged = NEW_ORDER({
+            productOrderItem: [
+                {
+                    id: 'i-1',
+                    productOffering: { id: 'o-1' },
+                    product: {
+                        relatedParty: [
+                            { id: 'p-evil', role: 'Seller' },
+                            { id: 'p-ana', role: 'Buyer' },
+                            { id: 'p-ana', role: 'Buyer' }
+                        ]
+                    }
+                }
+            ]
+        });
 
         await post(ana(), forged);
 
@@ -264,10 +323,17 @@ describe('POST /ordering/productOrder', () => {
         expect(bodyOf(sentTo('POST', ORDERING))['relatedParty']).toHaveLength(2);
 
         seen = [];
-        offering = { status: 200, body: JSON.stringify({ isBundle: true, bundledProductOffering: [{ id: 'o-2' }, { id: 'o-3' }] }) };
+        offering = {
+            status: 200,
+            body: JSON.stringify({ isBundle: true, bundledProductOffering: [{ id: 'o-2' }, { id: 'o-3' }] })
+        };
         await post(ana());
         expect(bodyOf(sentTo('POST', ORDERING))['relatedParty']).toHaveLength(2);
-        expect(seen.filter((request) => request.path.includes('/productOffering/')).map((request) => request.path.split('/').at(-1))).toEqual(['o-1', 'o-2']);
+        expect(
+            seen
+                .filter((request) => request.path.includes('/productOffering/'))
+                .map((request) => request.path.split('/').at(-1))
+        ).toEqual(['o-1', 'o-2']);
     });
 
     it('is refused for the customer that is not the caller, even when the caller is also one', async () => {
@@ -285,13 +351,18 @@ describe('POST /ordering/productOrder', () => {
         offering = { status: 200, body: JSON.stringify({ relatedParty: [SHOP, { id: 'p-other', role: 'Buyer' }] }) };
         expect((await post(ana())).status).toBe(403);
         expect((await post(ana(), NEW_ORDER({ productOrderItem: [] }))).status).toBe(400);
-        expect((await post(ana(), NEW_ORDER({ productOrderItem: [{ id: 'i-1', productOffering: { id: 'o-1' } }] }))).status).toBe(400);
+        expect(
+            (await post(ana(), NEW_ORDER({ productOrderItem: [{ id: 'i-1', productOffering: { id: 'o-1' } }] }))).status
+        ).toBe(400);
         expect(sentTo('POST', ORDERING)).toBeUndefined();
     });
 
     it('is refused without a billing account of the buyer', async () => {
         expect((await post(ana(), NEW_ORDER({ billingAccount: undefined }))).status).toBe(422);
-        account = { status: 200, body: JSON.stringify({ id: 'ba-1', relatedParty: [{ id: 'p-victim', role: 'Seller' }] }) };
+        account = {
+            status: 200,
+            body: JSON.stringify({ id: 'ba-1', relatedParty: [{ id: 'p-victim', role: 'Seller' }] })
+        };
         expect((await post(ana())).status).toBe(422);
         account = { status: 404, body: '{}' };
         expect((await post(ana())).status).toBe(422);
@@ -299,12 +370,17 @@ describe('POST /ordering/productOrder', () => {
     });
 
     it('tells the client what the charging backend says, and that the order was made', async () => {
-        charging = () => ({ status: 400, body: '{"error":"You must accept the terms and conditions of the offering to acquire it"}' });
+        charging = () => ({
+            status: 400,
+            body: '{"error":"You must accept the terms and conditions of the offering to acquire it"}'
+        });
 
         const res = await post(ana());
 
         expect(res.status).toBe(400);
-        expect(((await res.json()) as { error: string }).error).toBe(`You must accept the terms and conditions of the offering to acquire it. The order ${ID} was created and was not processed`);
+        expect(((await res.json()) as { error: string }).error).toBe(
+            `You must accept the terms and conditions of the offering to acquire it. The order ${ID} was created and was not processed`
+        );
     });
 
     it('is a bad gateway when the charging backend fails, and says that the order was made', async () => {
@@ -329,7 +405,9 @@ describe('PATCH /ordering/productOrder/:id by the customer', () => {
         const old = { id: 'urn:ngsi-ld:note:1', author: 'p-shop', text: 'Hello', date: '2026-11-01T00:00:00.000Z' };
         current = { status: 200, body: order({ note: [old] }) };
 
-        const res = await patch(ana(), { note: [old, { text: 'Hi', author: 'p-shop', date: '2001-01-01T00:00:00.000Z' }] });
+        const res = await patch(ana(), {
+            note: [old, { text: 'Hi', author: 'p-shop', date: '2001-01-01T00:00:00.000Z' }]
+        });
 
         expect(res.status).toBe(200);
         const notes = bodyOf(sentTo('PATCH', ORDERING))['note'] as Record<string, unknown>[];
@@ -357,11 +435,17 @@ describe('PATCH /ordering/productOrder/:id by the customer', () => {
         const res = await patch(ana(), { state: 'Cancelled' });
 
         expect(res.status).toBe(200);
-        expect(seen.filter((request) => request.method !== 'GET').map((request) => request.path)).toEqual([`${CHARGING}/refund`, `${ORDERING}/${encodeURIComponent(ID)}`]);
+        expect(seen.filter((request) => request.method !== 'GET').map((request) => request.path)).toEqual([
+            `${CHARGING}/refund`,
+            `${ORDERING}/${encodeURIComponent(ID)}`
+        ]);
         expect(bodyOf(sentTo('POST', `${CHARGING}/refund`))).toEqual({ orderId: ID });
         const sent = bodyOf(sentTo('PATCH', ORDERING));
         expect(sent['state']).toBe('cancelled');
-        expect((sent['productOrderItem'] as { state: string }[]).map((i) => i.state)).toEqual(['cancelled', 'cancelled']);
+        expect((sent['productOrderItem'] as { state: string }[]).map((i) => i.state)).toEqual([
+            'cancelled',
+            'cancelled'
+        ]);
         expect(Object.keys(sent).sort()).toEqual(['productOrderItem', 'state']);
     });
 
@@ -369,14 +453,20 @@ describe('PATCH /ordering/productOrder/:id by the customer', () => {
         const log = vi.spyOn(Logger.prototype, 'log');
         await patch(ana(), { state: 'Cancelled' });
 
-        expect(log).toHaveBeenCalledWith({ orderId: ID, change: 'cancelled' }, 'A product order was changed by its customer');
+        expect(log).toHaveBeenCalledWith(
+            { orderId: ID, change: 'cancelled' },
+            'A product order was changed by its customer'
+        );
         log.mockRestore();
     });
 
     it('is not cancelled when an item has started, or has no state', async () => {
         current = { status: 200, body: order({ productOrderItem: [item('i-1', SHOP, 'inProgress')] }) };
         expect((await patch(ana(), { state: 'cancelled' })).status).toBe(403);
-        current = { status: 200, body: order({ productOrderItem: [{ id: 'i-1', product: { relatedParty: [SHOP] } }] }) };
+        current = {
+            status: 200,
+            body: order({ productOrderItem: [{ id: 'i-1', product: { relatedParty: [SHOP] } }] })
+        };
         expect((await patch(ana(), { state: 'cancelled' })).status).toBe(403);
         expect(seen.some((request) => request.method !== 'GET')).toBe(false);
     });
@@ -396,7 +486,9 @@ describe('PATCH /ordering/productOrder/:id by the customer', () => {
         const res = await patch(ana(), { state: 'cancelled' });
 
         expect(res.status).toBe(502);
-        expect(((await res.json()) as { error: string }).error).toBe(`The order ${ID} was refunded and could not be cancelled`);
+        expect(((await res.json()) as { error: string }).error).toBe(
+            `The order ${ID} was refunded and could not be cancelled`
+        );
     });
 });
 
@@ -408,7 +500,10 @@ describe('PATCH /ordering/productOrder/:id by a seller', () => {
 
         expect(res.status).toBe(200);
         const sent = bodyOf(sentTo('PATCH', ORDERING));
-        expect((sent['productOrderItem'] as { id: string; state: string }[]).map((i) => [i.id, i.state])).toEqual([['i-1', 'inProgress'], ['i-2', 'acknowledged']]);
+        expect((sent['productOrderItem'] as { id: string; state: string }[]).map((i) => [i.id, i.state])).toEqual([
+            ['i-1', 'inProgress'],
+            ['i-2', 'acknowledged']
+        ]);
         expect(sent['state']).toBe('inProgress');
         expect(seen.some((request) => request.path.startsWith(`${CHARGING}/completed`))).toBe(false);
     });
@@ -435,7 +530,10 @@ describe('PATCH /ordering/productOrder/:id by a seller', () => {
 
     it('is refused for an item that is not theirs, for a field of an item, and for anything but items and notes', async () => {
         expect((await patch(seller(), { productOrderItem: [item('i-2', OTHER, 'completed')] })).status).toBe(403);
-        expect((await patch(seller(), { productOrderItem: [{ ...item('i-1', SHOP, 'completed'), action: 'delete' }] })).status).toBe(403);
+        expect(
+            (await patch(seller(), { productOrderItem: [{ ...item('i-1', SHOP, 'completed'), action: 'delete' }] }))
+                .status
+        ).toBe(403);
         expect((await patch(seller(), { state: 'completed' })).status).toBe(403);
         expect((await patch(seller(), { productOrderItem: [item('i-1', SHOP, 'done')] })).status).toBe(400);
         expect(sentTo('PATCH', ORDERING)).toBeUndefined();
@@ -451,7 +549,12 @@ describe('PATCH /ordering/productOrder/:id by a seller', () => {
 
 describe('what the portal does not use', () => {
     it('is closed: the delete of an order, the other APIs of the ordering service and the root', async () => {
-        const closed: [string, string][] = [['DELETE', `/ordering/productOrder/${ID}`], ['GET', '/ordering/cancelProductOrder'], ['POST', '/ordering/hub'], ['GET', '/ordering']];
+        const closed: [string, string][] = [
+            ['DELETE', `/ordering/productOrder/${ID}`],
+            ['GET', '/ordering/cancelProductOrder'],
+            ['POST', '/ordering/hub'],
+            ['GET', '/ordering']
+        ];
         for (const [method, path] of closed) {
             expect((await call(path, { method, headers: ana() })).status).toBe(404);
         }

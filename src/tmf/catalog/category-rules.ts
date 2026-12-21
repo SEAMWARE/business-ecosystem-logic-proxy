@@ -24,11 +24,16 @@ const asParent = (value: unknown): string | null => {
  * What a category is once a creation or a change is made: root unless it says otherwise, with a parent only when it is not root, and
  * with a name. `previous` is the category as it was, when there is one.
  */
-export const categoryShape = (changes: Record<string, unknown>, previous: Record<string, unknown> | undefined, nameLength: number): CategoryShape => {
+export const categoryShape = (
+    changes: Record<string, unknown>,
+    previous: Record<string, unknown> | undefined,
+    nameLength: number
+): CategoryShape => {
     if ('isRoot' in changes && typeof changes['isRoot'] !== 'boolean') {
         throw new DomainError('The field isRoot of a category must be true or false', 400);
     }
-    const isRoot = 'isRoot' in changes ? changes['isRoot'] === true : previous === undefined ? true : previous['isRoot'] !== false;
+    const isRoot =
+        'isRoot' in changes ? changes['isRoot'] === true : previous === undefined ? true : previous['isRoot'] !== false;
     const parentId = asParent('parentId' in changes ? changes['parentId'] : previous?.['parentId']);
     if (isRoot && parentId !== null) {
         throw new DomainError('Parent ID cannot be included when the category is root', 400);
@@ -43,8 +48,14 @@ export const categoryShape = (changes: Record<string, unknown>, previous: Record
     if (name.length > nameLength) {
         throw new DomainError(`Category name is too long, it must be less than ${nameLength} characters`, 400);
     }
-    const changed = (field: string): boolean => previous !== undefined && field in changes && changes[field] !== previous[field];
-    return { isRoot, parentId, name, needsChecks: previous === undefined || changed('name') || changed('isRoot') || changed('parentId') };
+    const changed = (field: string): boolean =>
+        previous !== undefined && field in changes && changes[field] !== previous[field];
+    return {
+        isRoot,
+        parentId,
+        name,
+        needsChecks: previous === undefined || changed('name') || changed('isRoot') || changed('parentId')
+    };
 };
 
 /** What the platform keeps: the default catalog and the system categories, which the marketplace relies on being there. */
@@ -59,7 +70,13 @@ export const DEFAULT_CATALOG_TYPE = 'default';
  * Why the platform refuses a change or a delete of the default catalog or of a system category, if it does: they cannot be deleted,
  * retired or made obsolete, a category cannot be renamed or moved, and the catalog type of the default catalog does not change.
  */
-export const systemEntityViolation = (platform: PlatformEntities, kind: 'category' | 'catalog', method: string, id: string, body: unknown): string | undefined => {
+export const systemEntityViolation = (
+    platform: PlatformEntities,
+    kind: 'category' | 'catalog',
+    method: string,
+    id: string,
+    body: unknown
+): string | undefined => {
     const isDefaultCatalog = kind === 'catalog' && platform.isDefaultCatalog(id);
     const isSystemCategory = kind === 'category' && platform.isSystemCategory(id);
     if (!isDefaultCatalog && !isSystemCategory) {
@@ -77,7 +94,12 @@ export const systemEntityViolation = (platform: PlatformEntities, kind: 'categor
         return `${subject} cannot be retired`;
     }
     const parent = body['parentId'];
-    if (isSystemCategory && (body['name'] !== undefined || body['isRoot'] === false || (parent !== undefined && parent !== null && parent !== ''))) {
+    if (
+        isSystemCategory &&
+        (body['name'] !== undefined ||
+            body['isRoot'] === false ||
+            (parent !== undefined && parent !== null && parent !== ''))
+    ) {
         return 'A system category cannot be renamed or moved';
     }
     if (isDefaultCatalog && body['catalogType'] !== undefined && body['catalogType'] !== DEFAULT_CATALOG_TYPE) {

@@ -31,7 +31,12 @@ export class OrderingController {
     }
 
     @Patch('productOrder/:id')
-    update(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    update(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.orders.update(req, res, id, body);
     }
 

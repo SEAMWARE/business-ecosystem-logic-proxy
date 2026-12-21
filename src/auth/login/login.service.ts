@@ -12,7 +12,7 @@ import type { UserProfile } from '../profile/user-profile';
 /** What the session keeps of a login that has been started and not finished. */
 export interface PendingLogin {
     idp: string;
-    checks: { state: string, nonce: string, codeVerifier: string };
+    checks: { state: string; nonce: string; codeVerifier: string };
     /** Where the user goes after the login: a path of this site. */
     cameFrom: string;
     startedAt: number;
@@ -48,7 +48,9 @@ const hasBackslashOrControl = (value: string): boolean => {
 
 /** A path of this site and nothing else, so that a login cannot send the user to another one. */
 export const sitePath = (value: unknown): string =>
-    typeof value === 'string' && value.startsWith('/') && !/^.[/\\]/.test(value) && !hasBackslashOrControl(value) ? value : '/';
+    typeof value === 'string' && value.startsWith('/') && !/^.[/\\]/.test(value) && !hasBackslashOrControl(value)
+        ? value
+        : '/';
 
 export interface LoginDone {
     profile: UserProfile;
@@ -124,7 +126,7 @@ export class LoginService {
         }
     }
 
-    private resolve(idp: string): { provider: IdentityProvider & LoginCapable, callbackUrl: string } {
+    private resolve(idp: string): { provider: IdentityProvider & LoginCapable; callbackUrl: string } {
         const provider = this.providers.get(idp);
         const callbackUrl = this.providers.callbackUrlOf(idp);
         if (provider === undefined || !canLogin(provider) || callbackUrl === undefined) {

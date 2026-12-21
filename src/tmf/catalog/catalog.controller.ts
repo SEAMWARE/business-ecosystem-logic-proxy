@@ -1,4 +1,17 @@
-import { All, Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    All,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Patch,
+    Post,
+    Req,
+    Res,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { OptionalAuth } from '../../auth/public.decorator';
 import { NotFoundError } from '../../common/domain-error';
@@ -48,7 +61,12 @@ export class CatalogController {
 
     @UseGuards(AdministratorGuard)
     @Patch('category/:id')
-    updateCategory(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updateCategory(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.categories.update(req, res, id, body);
     }
 
@@ -75,7 +93,12 @@ export class CatalogController {
     }
 
     @Patch('catalog/:id')
-    updateCatalog(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updateCatalog(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.catalogs.update(req, res, id, body);
     }
 
@@ -92,7 +115,11 @@ export class CatalogController {
 
     @OptionalAuth()
     @Get('catalog/:catalogId/productOffering')
-    listOfferingsInCatalog(@Param('catalogId', ResourceIdPipe) catalogId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    listOfferingsInCatalog(
+        @Param('catalogId', ResourceIdPipe) catalogId: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.offerings.list(req, res, catalogId);
     }
 
@@ -108,12 +135,22 @@ export class CatalogController {
     }
 
     @Post('catalog/:catalogId/productOffering')
-    createOfferingInCatalog(@Param('catalogId', ResourceIdPipe) catalogId: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    createOfferingInCatalog(
+        @Param('catalogId', ResourceIdPipe) catalogId: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.offerings.create(req, res, body, catalogId);
     }
 
     @Patch('productOffering/:id')
-    updateOffering(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updateOffering(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.offerings.update(req, res, id, body);
     }
 
@@ -140,7 +177,12 @@ export class CatalogController {
     }
 
     @Patch('productSpecification/:id')
-    updateProduct(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updateProduct(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.products.update(req, res, id, body);
     }
 
@@ -167,7 +209,12 @@ export class CatalogController {
     }
 
     @Patch('productOfferingPrice/:id')
-    updatePrice(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updatePrice(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.prices.update(req, res, id, body);
     }
 }

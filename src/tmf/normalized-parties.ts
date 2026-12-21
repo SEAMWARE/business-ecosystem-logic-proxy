@@ -30,15 +30,31 @@ export class NormalizedParties {
             if (!isResourceId(party.id)) {
                 throw new BadGatewayError(`The party ${party.id} is not valid`);
             }
-            const response = await this.proxy.send(req, { upstream: 'tmforum.party', path: `/${organization ? 'organization' : 'individual'}/${encodeURIComponent(party.id)}`, method: 'GET', search: '' });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.party',
+                path: `/${organization ? 'organization' : 'individual'}/${encodeURIComponent(party.id)}`,
+                method: 'GET',
+                search: ''
+            });
             const found = parseJson(response.body);
             if (response.status >= 400 || !isRecord(found)) {
                 throw new BadGatewayError(`The party ${party.id} could not be read`);
             }
             const references = Array.isArray(found['externalReference']) ? found['externalReference'] : [];
-            const reference: unknown = references.find((candidate) => isRecord(candidate) && typeof candidate['externalReferenceType'] === 'string' && candidate['externalReferenceType'].toLowerCase() === 'idm_id');
+            const reference: unknown = references.find(
+                (candidate) =>
+                    isRecord(candidate) &&
+                    typeof candidate['externalReferenceType'] === 'string' &&
+                    candidate['externalReferenceType'].toLowerCase() === 'idm_id'
+            );
             name = isRecord(reference) && typeof reference['name'] === 'string' ? reference['name'] : '';
         }
-        return { id: party.id, href: party.href, name, role: party.role, '@referredType': organization ? 'Organization' : 'Individual' };
+        return {
+            id: party.id,
+            href: party.href,
+            name,
+            role: party.role,
+            '@referredType': organization ? 'Organization' : 'Individual'
+        };
     }
 }

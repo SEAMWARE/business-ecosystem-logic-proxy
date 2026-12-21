@@ -9,7 +9,10 @@ const reference = z.looseObject({ id: z.string().refine(isResourceId) });
  */
 export const orderSimulation = z.looseObject({
     productOrder: z.looseObject({
-        productOrderItem: z.array(z.looseObject({ productOffering: reference })).min(1).max(100),
+        productOrderItem: z
+            .array(z.looseObject({ productOffering: reference }))
+            .min(1)
+            .max(100),
         billingAccount: reference.optional()
     })
 });

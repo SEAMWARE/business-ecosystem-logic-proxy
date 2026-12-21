@@ -10,7 +10,9 @@ const withoutMongoId = <T>(raw: Record<string, unknown>): T => {
 
 /** The filter as a Mongo query: a list of values becomes `$in`, which is the only operator that is ever made, and from a list of plain values. */
 const queryOf = <T>(filter: Filter<T>): Record<string, unknown> =>
-    Object.fromEntries(Object.entries(filter).map(([name, value]) => [name, isAnyOfFilter(value) ? { $in: value } : value]));
+    Object.fromEntries(
+        Object.entries(filter).map(([name, value]) => [name, isAnyOfFilter(value) ? { $in: value } : value])
+    );
 
 /** Generic Mongoose implementation; a concrete repository only names its model. */
 export abstract class MongooseRepository<T extends object> extends Repository<T> {
@@ -81,11 +83,17 @@ export abstract class MongooseRepository<T extends object> extends Repository<T>
     }
 
     /** The filter plus, when asked, that the field has the text: escaped, so that the text is never a pattern, and without regard to case. */
-    private withContains(filter: Filter<T>, contains: PageRequest<keyof T & string>['contains']): Record<string, unknown> {
+    private withContains(
+        filter: Filter<T>,
+        contains: PageRequest<keyof T & string>['contains']
+    ): Record<string, unknown> {
         if (contains === undefined || contains.text === '') {
             return queryOf(filter);
         }
         assertSafeFields({ [contains.field]: true });
-        return { ...queryOf(filter), [contains.field]: { $regex: contains.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } };
+        return {
+            ...queryOf(filter),
+            [contains.field]: { $regex: contains.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' }
+        };
     }
 }

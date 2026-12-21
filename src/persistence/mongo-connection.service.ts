@@ -56,7 +56,13 @@ export class MongoConnectionService implements OnApplicationBootstrap, OnApplica
             timer = setTimeout(() => resolve(false), timeoutMs);
         });
         try {
-            return await Promise.race([db.admin().ping().then(() => true), timeout]);
+            return await Promise.race([
+                db
+                    .admin()
+                    .ping()
+                    .then(() => true),
+                timeout
+            ]);
         } catch {
             return false;
         } finally {
@@ -65,10 +71,14 @@ export class MongoConnectionService implements OnApplicationBootstrap, OnApplica
     }
 
     private async connectUntilUp(): Promise<void> {
-        const { maxPoolSize, serverSelectionTimeoutMs, heartbeatFrequencyMs, retryInitialDelayMs, retryMaxDelayMs } = this.config.mongo;
+        const { maxPoolSize, serverSelectionTimeoutMs, heartbeatFrequencyMs, retryInitialDelayMs, retryMaxDelayMs } =
+            this.config.mongo;
         const { uri, credentials, authSource } = resolveMongoTarget(this.config.mongo);
         for (let attempt = 1; !this.stopped; attempt++) {
-            this.logger.info({ attempt, target: mongoTarget(uri), timeoutMs: serverSelectionTimeoutMs }, 'Connecting to MongoDB');
+            this.logger.info(
+                { attempt, target: mongoTarget(uri), timeoutMs: serverSelectionTimeoutMs },
+                'Connecting to MongoDB'
+            );
             try {
                 await this.connection.openUri(uri, {
                     autoIndex: false,
@@ -95,10 +105,18 @@ export class MongoConnectionService implements OnApplicationBootstrap, OnApplica
      * already breaks, is said in the log and left as it is.
      */
     private async createIndexes(): Promise<void> {
-        const results = await Promise.allSettled(Object.values(this.connection.models).map((model) => model.createIndexes()));
+        const results = await Promise.allSettled(
+            Object.values(this.connection.models).map((model) => model.createIndexes())
+        );
         results.forEach((result, position) => {
             if (result.status === 'rejected') {
-                this.logger.error({ collection: Object.values(this.connection.models)[position]?.collection.name, err: result.reason as unknown }, 'The indexes of a collection could not be made');
+                this.logger.error(
+                    {
+                        collection: Object.values(this.connection.models)[position]?.collection.name,
+                        err: result.reason as unknown
+                    },
+                    'The indexes of a collection could not be made'
+                );
             }
         });
     }

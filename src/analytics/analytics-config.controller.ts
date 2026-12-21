@@ -33,7 +33,10 @@ export class AnalyticsConfigController {
             return await this.settings.save(parsed.value);
         } catch (error) {
             // Only the kind of error: the settings hold secrets that a driver error may repeat
-            this.logger.error({ failure: error instanceof Error ? error.name : 'unknown' }, 'The analytics settings could not be saved');
+            this.logger.error(
+                { failure: error instanceof Error ? error.name : 'unknown' },
+                'The analytics settings could not be saved'
+            );
             throw new BadGatewayError('The analytics settings could not be saved');
         }
     }

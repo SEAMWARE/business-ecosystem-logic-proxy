@@ -13,11 +13,15 @@ const PAGE = 100;
 const BATCH = 10;
 const CONSTRAINT = 'constraint';
 
-const failure = (): BadGatewayError => new BadGatewayError('The references to the removed product specification characteristics could not be updated');
+const failure = (): BadGatewayError =>
+    new BadGatewayError('The references to the removed product specification characteristics could not be updated');
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? (value as unknown[]) : value ? [value] : []);
 
-const idsOf = (values: unknown[]): string[] => values.flatMap((value) => (isRecord(value) && typeof value['id'] === 'string' && value['id'] !== '' ? [value['id']] : []));
+const idsOf = (values: unknown[]): string[] =>
+    values.flatMap((value) =>
+        isRecord(value) && typeof value['id'] === 'string' && value['id'] !== '' ? [value['id']] : []
+    );
 
 /**
  * The prices that use a characteristic of a product: when the characteristic is removed from the product, the prices that name it in
@@ -38,7 +42,14 @@ export class PriceReferences {
         const related = new Set<string>();
         for (const plan of plans) {
             idsOf(listOf(plan['bundledPopRelationship'])).forEach((id) => related.add(id));
-            idsOf(listOf(plan['popRelationship']).filter((one) => isRecord(one) && typeof one['relationshipType'] === 'string' && one['relationshipType'].toLowerCase() === CONSTRAINT)).forEach((id) => related.add(id));
+            idsOf(
+                listOf(plan['popRelationship']).filter(
+                    (one) =>
+                        isRecord(one) &&
+                        typeof one['relationshipType'] === 'string' &&
+                        one['relationshipType'].toLowerCase() === CONSTRAINT
+                )
+            ).forEach((id) => related.add(id));
         }
         const gone = new Set(removed);
         let cleaned = 0;
@@ -57,12 +68,17 @@ export class PriceReferences {
                 search: ''
             });
             if (response.status >= 400) {
-                this.logger.warn({ priceId: String(price['id']), productId, statusCode: response.status }, 'A price could not be cleaned of the characteristics removed from its product');
+                this.logger.warn(
+                    { priceId: String(price['id']), productId, statusCode: response.status },
+                    'A price could not be cleaned of the characteristics removed from its product'
+                );
                 throw failure();
             }
             cleaned += 1;
         }
-        this.logger.log(`The characteristics removed from the product ${productId} were taken out of ${cleaned} prices`);
+        this.logger.log(
+            `The characteristics removed from the product ${productId} were taken out of ${cleaned} prices`
+        );
     }
 
     /** The price plans of the offerings of the product. */
@@ -70,7 +86,12 @@ export class PriceReferences {
         const ids: string[] = [];
         for (let page = 0; page < this.config.limits.readAll.maxPages; page += 1) {
             const search = `?productSpecification.id=${encodeURIComponent(productId)}&limit=${PAGE}&offset=${page * PAGE}`;
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOffering', method: 'GET', search });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: '/productOffering',
+                method: 'GET',
+                search
+            });
             const offerings = parseJson(response.body);
             if (response.status >= 400) {
                 throw failure();
@@ -94,7 +115,12 @@ export class PriceReferences {
         for (let from = 0; from < unique.length; from += BATCH) {
             const batch = unique.slice(from, from + BATCH);
             const search = `?id=${batch.map(encodeURIComponent).join(',')}&limit=${batch.length}`;
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOfferingPrice', method: 'GET', search });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: '/productOfferingPrice',
+                method: 'GET',
+                search
+            });
             const prices = parseJson(response.body);
             if (response.status >= 400) {
                 throw failure();

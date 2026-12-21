@@ -23,8 +23,16 @@ class Documents extends ConfigDocumentRepository {
 describe('SearchSettings', () => {
     it('keeps the keyword in the path unless the administrator says otherwise', async () => {
         expect(await new SearchSettings(new Documents()).useQueryKeyword()).toBe(false);
-        expect(await new SearchSettings(new Documents({ id: 'search', search: { searchUrl: '', useQueryKeyword: 'yes' } })).useQueryKeyword()).toBe(false);
-        expect(await new SearchSettings(new Documents({ id: 'search', search: { useQueryKeyword: true } })).useQueryKeyword()).toBe(true);
+        expect(
+            await new SearchSettings(
+                new Documents({ id: 'search', search: { searchUrl: '', useQueryKeyword: 'yes' } })
+            ).useQueryKeyword()
+        ).toBe(false);
+        expect(
+            await new SearchSettings(
+                new Documents({ id: 'search', search: { useQueryKeyword: true } })
+            ).useQueryKeyword()
+        ).toBe(true);
     });
 
     it('reads the document once for a while, and again after a change', async () => {
@@ -38,7 +46,10 @@ describe('SearchSettings', () => {
         await settings.save(false, '');
         expect(await settings.useQueryKeyword()).toBe(false);
         expect(documents.reads).toBe(2);
-        expect(documents.saved).toEqual({ id: 'search', fields: { search: { searchUrl: '', useQueryKeyword: false } } });
+        expect(documents.saved).toEqual({
+            id: 'search',
+            fields: { search: { searchUrl: '', useQueryKeyword: false } }
+        });
     });
 
     it('goes on with the keyword in the path when the database cannot be read', async () => {

@@ -16,18 +16,37 @@ class Root {}
 
 const APIS = [
     { prefix: '/inventory', resource: 'product', upstream: '/tmf-api/productInventory/v4/product', filter: 'status' },
-    { prefix: '/serviceInventory', resource: 'service', upstream: '/tmf-api/serviceInventory/v4/service', filter: 'state' },
-    { prefix: '/resourceInventory', resource: 'resource', upstream: '/tmf-api/resourceInventoryManagement/v4/resource', filter: 'resourceStatus' }
+    {
+        prefix: '/serviceInventory',
+        resource: 'service',
+        upstream: '/tmf-api/serviceInventory/v4/service',
+        filter: 'state'
+    },
+    {
+        prefix: '/resourceInventory',
+        resource: 'resource',
+        upstream: '/tmf-api/resourceInventoryManagement/v4/resource',
+        filter: 'resourceStatus'
+    }
 ];
 
 let app: NestExpressApplication;
 let url: string;
-const MINE = JSON.stringify({ id: 'x-1', relatedParty: [{ id: 'p-ana', role: 'Buyer' }, { id: 'p-shop', role: 'Seller' }] });
+const MINE = JSON.stringify({
+    id: 'x-1',
+    relatedParty: [
+        { id: 'p-ana', role: 'Buyer' },
+        { id: 'p-shop', role: 'Seller' }
+    ]
+});
 const answerWith = (status: number, body: string): void => upstream.answer((res) => upstream.json(res, status, body));
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -45,7 +64,11 @@ beforeEach(() => {
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: { ...LOGGED_IN, ...init.headers }, ...(init.body === undefined ? {} : { body: init.body }) });
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: { ...LOGGED_IN, ...init.headers },
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const sentQuery = (): [string, string][] => [...new URL(`http://x${upstream.seen?.url ?? ''}`).searchParams.entries()];
 
 describe.each(APIS)('$prefix/$resource, the list', ({ prefix, resource, upstream: target, filter }) => {
@@ -70,17 +93,22 @@ describe.each(APIS)('$prefix/$resource, the list', ({ prefix, resource, upstream
         expect(upstream.seen?.headers).toMatchObject({ 'x-actor-id': 'u-ana', 'x-party-id': 'p-ana' });
     });
 
-    it.each(['relatedParty.id=p-x', 'relatedParty.role=Seller', 'relatedParty.name=Bob', 'relatedParty[id]=p-x', 'RelatedParty.Id=p-x', 'relatedParty=p-x', 'x.relatedParty.id=p-x'])(
-        'sets the party itself and drops %s',
-        async (filterOfTheClient) => {
-            await call(`${prefix}/${resource}?limit=5&${filterOfTheClient}`);
-            expect(sentQuery()).toEqual([
-                ['limit', '5'],
-                ['relatedParty.id', 'p-ana'],
-                ['relatedParty.role', 'Buyer']
-            ]);
-        }
-    );
+    it.each([
+        'relatedParty.id=p-x',
+        'relatedParty.role=Seller',
+        'relatedParty.name=Bob',
+        'relatedParty[id]=p-x',
+        'RelatedParty.Id=p-x',
+        'relatedParty=p-x',
+        'x.relatedParty.id=p-x'
+    ])('sets the party itself and drops %s', async (filterOfTheClient) => {
+        await call(`${prefix}/${resource}?limit=5&${filterOfTheClient}`);
+        expect(sentQuery()).toEqual([
+            ['limit', '5'],
+            ['relatedParty.id', 'p-ana'],
+            ['relatedParty.role', 'Buyer']
+        ]);
+    });
 
     it('is the list of the organisation the caller acts for', async () => {
         await call(`${prefix}/${resource}?limit=5`, { headers: AS_ORGANISATION });
@@ -136,7 +164,9 @@ describe.each(APIS)('$prefix/$resource, the list', ({ prefix, resource, upstream
 describe.each(APIS)('$prefix/$resource/:id, one resource', ({ prefix, resource, upstream: target }) => {
     it('is given to a party related to it as a customer, and nothing else of the query is sent', async () => {
         answerWith(200, MINE);
-        const res = await call(`${prefix}/${resource}/urn%3Angsi-ld%3A${resource}%3A1?fields=name&relatedParty.id=p-victim`);
+        const res = await call(
+            `${prefix}/${resource}/urn%3Angsi-ld%3A${resource}%3A1?fields=name&relatedParty.id=p-victim`
+        );
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual(JSON.parse(MINE));
@@ -153,7 +183,10 @@ describe.each(APIS)('$prefix/$resource/:id, one resource', ({ prefix, resource, 
         ['somebody else', JSON.stringify({ id: 'x', relatedParty: [{ id: 'p-other', role: 'Buyer' }] })],
         ['the caller as a seller', JSON.stringify({ id: 'x', relatedParty: [{ id: 'p-ana', role: 'Seller' }] })],
         ['no related parties', JSON.stringify({ id: 'x' })],
-        ['related parties that are not a list', JSON.stringify({ id: 'x', relatedParty: { id: 'p-ana', role: 'Buyer' } })],
+        [
+            'related parties that are not a list',
+            JSON.stringify({ id: 'x', relatedParty: { id: 'p-ana', role: 'Buyer' } })
+        ],
         ['a list', JSON.stringify([{ id: 'x', relatedParty: [{ id: 'p-ana', role: 'Buyer' }] }])],
         ['something that is not JSON', 'not json'],
         ['null', 'null']
@@ -161,7 +194,9 @@ describe.each(APIS)('$prefix/$resource/:id, one resource', ({ prefix, resource, 
         answerWith(200, body);
         const res = await call(`${prefix}/${resource}/x`);
         expect(res.status).toBe(403);
-        expect(await res.json()).toEqual({ error: `You are not authorized to retrieve the specified ${resource} from the inventory` });
+        expect(await res.json()).toEqual({
+            error: `You are not authorized to retrieve the specified ${resource} from the inventory`
+        });
     });
 
     it('passes on what the upstream answers when it is not a success', async () => {
@@ -171,11 +206,14 @@ describe.each(APIS)('$prefix/$resource/:id, one resource', ({ prefix, resource, 
         expect(await res.json()).toEqual({ error: 'missing' });
     });
 
-    it.each(['..', '%2e%2e', 'a%2Fb', 'a%20b', 'a;b'])('refuses the id %s and does not call the upstream', async (id) => {
-        const res = await call(`${prefix}/${resource}/${id}`);
-        expect([400, 404]).toContain(res.status);
-        expect(upstream.seen).toBeUndefined();
-    });
+    it.each(['..', '%2e%2e', 'a%2Fb', 'a%20b', 'a;b'])(
+        'refuses the id %s and does not call the upstream',
+        async (id) => {
+            const res = await call(`${prefix}/${resource}/${id}`);
+            expect([400, 404]).toContain(res.status);
+            expect(upstream.seen).toBeUndefined();
+        }
+    );
 
     it('is private', async () => {
         expect((await fetch(`${url}${prefix}/${resource}/x`)).status).toBe(401);
@@ -196,7 +234,11 @@ describe.each(APIS)('the rest of $prefix', ({ prefix, resource }) => {
         ['GET', ''],
         ['GET', '/']
     ])('%s %s is not found, and nothing is written', async (method, path) => {
-        const res = await call(`${prefix}${path}`, { method, headers: { 'content-type': 'application/json' }, ...(method === 'GET' ? {} : { body: '{"status":"terminated"}' }) });
+        const res = await call(`${prefix}${path}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            ...(method === 'GET' ? {} : { body: '{"status":"terminated"}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(upstream.seen).toBeUndefined();

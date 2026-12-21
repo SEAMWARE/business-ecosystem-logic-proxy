@@ -62,8 +62,18 @@ export class OperatorService implements OnApplicationBootstrap, OnModuleDestroy 
         if (this.id === undefined || this.id === '') {
             return undefined;
         }
-        const roles = { seller: this.config.auth.roles.seller, sellerOperator: 'SellerOperator', buyerOperator: 'BuyerOperator' };
-        return { id: this.id, href: this.id, name: this.configured(), role: roles[role], '@referredType': 'Organization' };
+        const roles = {
+            seller: this.config.auth.roles.seller,
+            sellerOperator: 'SellerOperator',
+            buyerOperator: 'BuyerOperator'
+        };
+        return {
+            id: this.id,
+            href: this.id,
+            name: this.configured(),
+            role: roles[role],
+            '@referredType': 'Organization'
+        };
     }
 
     private async refresh(): Promise<void> {
@@ -89,7 +99,11 @@ export class OperatorService implements OnApplicationBootstrap, OnModuleDestroy 
     private async find(): Promise<string> {
         const configured = this.configured();
         const did = configured.startsWith('did:') ? configured : `did:elsi:${configured}`;
-        for (const query of [{ 'organizationIdentification.identificationId': did }, { 'externalReference.name': did }, { 'externalReference.name': configured }]) {
+        for (const query of [
+            { 'organizationIdentification.identificationId': did },
+            { 'externalReference.name': did },
+            { 'externalReference.name': configured }
+        ]) {
             const found = await this.upstream.json<unknown>({ upstream: PARTY, path: '/organization', query });
             const first = Array.isArray(found) ? (found[0] as Json | undefined) : undefined;
             if (typeof first?.['id'] === 'string' && first['id'] !== '') {

@@ -5,7 +5,11 @@ import { IdpError } from './idp-http';
 import { JwksVerifier, type JwksOptions } from './jwks-verifier';
 
 const pair = (): { publicKey: KeyObject; privateKey: KeyObject } => generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwkOf = (key: KeyObject, kid?: string): object => ({ ...key.export({ format: 'jwk' }), use: 'sig', ...(kid === undefined ? {} : { kid }) });
+const jwkOf = (key: KeyObject, kid?: string): object => ({
+    ...key.export({ format: 'jwk' }),
+    use: 'sig',
+    ...(kid === undefined ? {} : { kid })
+});
 
 /** A JWKS endpoint whose keys can change, counting the requests it gets. */
 const endpoint = (keys: object[]) => {
@@ -18,9 +22,17 @@ const endpoint = (keys: object[]) => {
 };
 
 // `keyid: null` signs a token that names no key
-const sign = (key: KeyObject, claims: object = { sub: 'u1' }, options: Omit<jwt.SignOptions, 'keyid'> & { keyid?: string | null } = {}): string => {
+const sign = (
+    key: KeyObject,
+    claims: object = { sub: 'u1' },
+    options: Omit<jwt.SignOptions, 'keyid'> & { keyid?: string | null } = {}
+): string => {
     const { keyid = 'k1', ...rest } = options;
-    return jwt.sign(claims, key.export({ type: 'pkcs8', format: 'pem' }), { algorithm: 'RS256', ...(keyid === null ? {} : { keyid }), ...rest });
+    return jwt.sign(claims, key.export({ type: 'pkcs8', format: 'pem' }), {
+        algorithm: 'RS256',
+        ...(keyid === null ? {} : { keyid }),
+        ...rest
+    });
 };
 
 const verifier = (jwks: ReturnType<typeof endpoint>, extra: Partial<JwksOptions> = {}): JwksVerifier =>
@@ -30,7 +42,9 @@ describe('JwksVerifier', () => {
     it('gives the claims of a token signed with a key of the identity provider', async () => {
         const { publicKey, privateKey } = pair();
 
-        const claims = await verifier(endpoint([jwkOf(publicKey, 'k1')])).verify(sign(privateKey, { sub: 'u1', role: 'seller' }));
+        const claims = await verifier(endpoint([jwkOf(publicKey, 'k1')])).verify(
+            sign(privateKey, { sub: 'u1', role: 'seller' })
+        );
 
         expect(claims).toMatchObject({ sub: 'u1', role: 'seller' });
     });
@@ -45,8 +59,12 @@ describe('JwksVerifier', () => {
 
         await expect(verifier(jwks).verify(sign(forger.privateKey))).rejects.toBeDefined();
         await expect(verifier(jwks).verify(changed)).rejects.toBeDefined();
-        await expect(verifier(jwks).verify(sign(trusted.privateKey, { sub: 'u1' }, { expiresIn: -10 }))).rejects.toBeDefined();
-        await expect(verifier(jwks).verify(jwt.sign({ sub: 'u1' }, '', { algorithm: 'none', keyid: 'k1' }))).rejects.toBeInstanceOf(IdpError);
+        await expect(
+            verifier(jwks).verify(sign(trusted.privateKey, { sub: 'u1' }, { expiresIn: -10 }))
+        ).rejects.toBeDefined();
+        await expect(
+            verifier(jwks).verify(jwt.sign({ sub: 'u1' }, '', { algorithm: 'none', keyid: 'k1' }))
+        ).rejects.toBeInstanceOf(IdpError);
         await expect(verifier(jwks).verify('not-a-jwt')).rejects.toBeInstanceOf(IdpError);
     });
 
@@ -63,7 +81,9 @@ describe('JwksVerifier', () => {
         const jwks = endpoint([jwkOf(publicKey, 'k1')]);
         const token = sign(privateKey, { sub: 'u1' }, { issuer: 'https://idp.example.org', audience: 'bae' });
 
-        await expect(verifier(jwks, { issuer: 'https://idp.example.org', audience: 'bae' }).verify(token)).resolves.toBeDefined();
+        await expect(
+            verifier(jwks, { issuer: 'https://idp.example.org', audience: 'bae' }).verify(token)
+        ).resolves.toBeDefined();
         await expect(verifier(jwks, { audience: 'another-client' }).verify(token)).rejects.toBeDefined();
         await expect(verifier(jwks, { issuer: 'https://other.example.org' }).verify(token)).rejects.toBeDefined();
         await expect(verifier(jwks, { audience: 'bae' }).verify(sign(privateKey))).rejects.toBeDefined();
@@ -75,7 +95,11 @@ describe('JwksVerifier', () => {
         let time = 1_000_000;
         const checking = verifier(jwks, { cacheMs: 60_000, now: () => time });
 
-        await Promise.all([checking.verify(sign(privateKey)), checking.verify(sign(privateKey)), checking.verify(sign(privateKey))]);
+        await Promise.all([
+            checking.verify(sign(privateKey)),
+            checking.verify(sign(privateKey)),
+            checking.verify(sign(privateKey))
+        ]);
         await checking.verify(sign(privateKey));
         expect(jwks.state.requests).toBe(1);
 
@@ -106,7 +130,9 @@ describe('JwksVerifier', () => {
         await checking.verify(sign(privateKey));
 
         for (let attempt = 0; attempt < 5; attempt += 1) {
-            await expect(checking.verify(sign(privateKey, { sub: 'u1' }, { keyid: `made-up-${attempt}` }))).rejects.toBeInstanceOf(IdpError);
+            await expect(
+                checking.verify(sign(privateKey, { sub: 'u1' }, { keyid: `made-up-${attempt}` }))
+            ).rejects.toBeInstanceOf(IdpError);
         }
 
         expect(jwks.state.requests).toBe(1);
@@ -115,11 +141,16 @@ describe('JwksVerifier', () => {
     it('takes the only key there is for a token that names none', async () => {
         const { publicKey, privateKey } = pair();
 
-        await expect(verifier(endpoint([jwkOf(publicKey)])).verify(sign(privateKey, { sub: 'u1' }, { keyid: null }))).resolves.toBeDefined();
+        await expect(
+            verifier(endpoint([jwkOf(publicKey)])).verify(sign(privateKey, { sub: 'u1' }, { keyid: null }))
+        ).resolves.toBeDefined();
     });
 
     it('does not hide that the identity provider does not answer', async () => {
-        const failing = { fetcher: (async () => new Response('', { status: 500 })) as unknown as typeof fetch, state: { keys: [], requests: 0 } };
+        const failing = {
+            fetcher: (async () => new Response('', { status: 500 })) as unknown as typeof fetch,
+            state: { keys: [], requests: 0 }
+        };
         const { privateKey } = pair();
 
         await expect(verifier(failing).verify(sign(privateKey))).rejects.toBeInstanceOf(IdpError);

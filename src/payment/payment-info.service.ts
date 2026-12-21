@@ -37,14 +37,23 @@ export class PaymentInfoService {
             throw new ForbiddenError('The user has no party to read the payment information of');
         }
         const gateway = paymentGateway.replace(/\/+$/, '');
-        const [gatewaysCount, token] = await Promise.all([this.count(gateway, partyId), this.token(gateway, partyId, user.accessToken)]);
+        const [gatewaysCount, token] = await Promise.all([
+            this.count(gateway, partyId),
+            this.token(gateway, partyId, user.accessToken)
+        ]);
         // Without a token the party can still log in at the gateway, with its id
-        const login = token === undefined ? `productProviderId=${encodeURIComponent(partyId)}` : `productProviderToken=${encodeURIComponent(token)}`;
+        const login =
+            token === undefined
+                ? `productProviderId=${encodeURIComponent(partyId)}`
+                : `productProviderToken=${encodeURIComponent(token)}`;
         return { gatewaysCount, providerUrl: `${gateway}/provider-admin/#/login?${login}` };
     }
 
     private async count(gateway: string, partyId: string): Promise<number> {
-        const text = await this.get(`${gateway}/api/product-providers/payment-gateways/count?productProviderExternalId=${encodeURIComponent(partyId)}`, {});
+        const text = await this.get(
+            `${gateway}/api/product-providers/payment-gateways/count?productProviderExternalId=${encodeURIComponent(partyId)}`,
+            {}
+        );
         const count = Number.parseInt(text ?? '', 10);
         if (!Number.isInteger(count) || count < 0) {
             this.logger.warn({ partyId }, 'The payment gateway did not answer a count');
@@ -59,7 +68,11 @@ export class PaymentInfoService {
             return undefined;
         }
         try {
-            const text = (await this.get(`${gateway}/api/product-providers/${encodeURIComponent(partyId)}/admin-token`, { authorization: `Bearer ${userToken}` }))?.trim();
+            const text = (
+                await this.get(`${gateway}/api/product-providers/${encodeURIComponent(partyId)}/admin-token`, {
+                    authorization: `Bearer ${userToken}`
+                })
+            )?.trim();
             if (text === undefined || text === '') {
                 return undefined;
             }
@@ -78,7 +91,12 @@ export class PaymentInfoService {
 
     private async get(url: string, headers: Record<string, string>): Promise<string | undefined> {
         try {
-            const response = await outboundFetch('payment-gateway', url, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS) });
+            const response = await outboundFetch('payment-gateway', url, {
+                method: 'GET',
+                headers,
+                redirect: 'manual',
+                signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+            });
             if (!response.ok) {
                 this.logger.warn({ statusCode: response.status }, 'The payment gateway did not answer well');
                 throw new BadGatewayError('The payment gateway did not answer');

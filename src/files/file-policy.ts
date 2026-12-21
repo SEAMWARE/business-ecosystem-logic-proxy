@@ -12,7 +12,8 @@ const FILE_ID_START = /^[0-9a-f-]*$/i;
 
 type Json = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Json =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Every string in the access policy of a product specification that names a path under the files prefix. */
 export const filePathsIn = (spec: unknown): string[] => {
@@ -28,7 +29,8 @@ export const filePathsIn = (spec: unknown): string[] => {
             Object.values(value).forEach(visit);
         }
     };
-    const characteristics = isRecord(spec) && Array.isArray(spec['productSpecCharacteristic']) ? spec['productSpecCharacteristic'] : [];
+    const characteristics =
+        isRecord(spec) && Array.isArray(spec['productSpecCharacteristic']) ? spec['productSpecCharacteristic'] : [];
     for (const characteristic of characteristics) {
         if (isRecord(characteristic) && characteristic['valueType'] === POLICY_VALUE_TYPE) {
             visit(characteristic['productSpecCharacteristicValue']);

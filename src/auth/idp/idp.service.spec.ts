@@ -15,7 +15,7 @@ import { IdpService } from './idp.service';
 
 class MemoryRepository {
     records: Idp[] = [];
-    find = vi.fn(() => Promise.resolve(this.records.map((record) => (Object.assign({}, record)))));
+    find = vi.fn(() => Promise.resolve(this.records.map((record) => Object.assign({}, record))));
     search = vi.fn((text: string) => Promise.resolve(this.records.filter((record) => record.name.includes(text))));
     findOne = vi.fn(({ idpId }: { idpId: string }) =>
         Promise.resolve(this.records.find((record) => record.idpId === idpId))
@@ -110,7 +110,9 @@ describe('IdpService', () => {
         // With the external login off the routes are not there, as in v11
         await expect(closed.list()).rejects.toBeInstanceOf(NotFoundError);
         await expect(closed.get('EU.EORI.IDP1')).rejects.toBeInstanceOf(NotFoundError);
-        await expect(closed.update('EU.EORI.IDP1', { name: 'x', server: 'https://x.example.org' })).rejects.toBeInstanceOf(NotFoundError);
+        await expect(
+            closed.update('EU.EORI.IDP1', { name: 'x', server: 'https://x.example.org' })
+        ).rejects.toBeInstanceOf(NotFoundError);
         await expect(closed.remove('EU.EORI.IDP1')).rejects.toBeInstanceOf(NotFoundError);
     });
 

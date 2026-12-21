@@ -9,6 +9,10 @@ import { UpstreamPlatformApi } from './upstream-platform-api';
 /** The start-up of the platform; apart from the catalog module so that what only needs the routes does not start it. */
 @Module({
     imports: [TmfModule, HttpClientModule],
-    providers: [{ provide: PlatformRecords, useClass: MongoPlatformRecords }, UpstreamPlatformApi, CatalogBootstrapService]
+    providers: [
+        { provide: PlatformRecords, useClass: MongoPlatformRecords },
+        UpstreamPlatformApi,
+        CatalogBootstrapService
+    ]
 })
 export class CatalogBootstrapModule {}

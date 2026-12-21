@@ -42,11 +42,11 @@ import { FakeUpstream } from '../testing/fake-upstream';
 
 interface ResponseObject {
     headers?: Record<string, unknown>;
-    content?: Record<string, { schema: object, example?: unknown, examples?: Record<string, { value: unknown }> }>;
+    content?: Record<string, { schema: object; example?: unknown; examples?: Record<string, { value: unknown }> }>;
 }
 
 interface Operation {
-    parameters?: { name: string, in: string }[];
+    parameters?: { name: string; in: string }[];
     responses: Record<string, ResponseObject>;
 }
 
@@ -254,11 +254,11 @@ describe('responses against docs/openapi.yaml', () => {
         headers?: Record<string, string>;
         body?: string;
         /** The request that is not valid: another url, or another body. */
-        invalid?: { url?: string, body?: string };
+        invalid?: { url?: string; body?: string };
         /** A body over the limit, when the route takes one: true for a JSON one, or the body itself. */
         tooLarge?: boolean | string;
         /** What the 200 is, when it is not JSON. */
-        page?: { contentType: string, body: string };
+        page?: { contentType: string; body: string };
     }
 
     // What every proxied route of the portal answers, as documented
@@ -721,7 +721,7 @@ describe('responses against docs/openapi.yaml', () => {
     // The specifications of the resource and service catalogs: the list of the seller, one that is launched open to anybody, and the writes of a seller who owns it
     const specificationCases = (
         base: string,
-        options: { dependents?: string, privateRead?: boolean, retire?: boolean } = {}
+        options: { dependents?: string; privateRead?: boolean; retire?: boolean } = {}
     ): Case[] => {
         const { dependents = '/productSpecification', privateRead = false, retire = true } = options;
         const owned = '{"id":"r-1","lifecycleStatus":"Active","relatedParty":[{"id":"p-shop","role":"Seller"}]}';
@@ -1038,7 +1038,10 @@ describe('responses against docs/openapi.yaml', () => {
                 arrange: () => undefined
             },
             ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{}'),
-            ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{"ok":true}', { method: 'delete', headers: AS_ADMIN }),
+            ...proxied(`${types}/{pluginId}`, `${types}/plugin-1`, '{"ok":true}', {
+                method: 'delete',
+                headers: AS_ADMIN
+            }),
             refused('delete', `${types}/{pluginId}`, '403', `${types}/plugin-1`, undefined, '{}'),
             ...proxied(`${assets}/{assetId}`, `${assets}/asset-1`, '{"ok":true}'),
             ...withoutLogin(proxied(media, mediaUrl, '', { page: { contentType: 'image/png', body: 'png' } })),
@@ -1310,7 +1313,13 @@ describe('responses against docs/openapi.yaml', () => {
                 headers: AS_SELLER,
                 arrange: () => undefined
             },
-            { method: 'get', path: '/offering/{id}/launch', status: '401', url: '/offering/o-1/launch', arrange: () => undefined },
+            {
+                method: 'get',
+                path: '/offering/{id}/launch',
+                status: '401',
+                url: '/offering/o-1/launch',
+                arrange: () => undefined
+            },
             ok('403', 'get', '/offering/{id}/launch', '/offering/o-1/launch', undefined, AS_ORGANISATION),
             {
                 method: 'get',

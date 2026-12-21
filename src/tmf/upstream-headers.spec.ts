@@ -72,12 +72,21 @@ describe('buildUpstreamHeaders', () => {
 
     it('forwards the few client headers that describe the request', () => {
         const headers = buildUpstreamHeaders({
-            client: { accept: 'application/json', 'content-type': 'application/json', 'if-none-match': '"v1"', 'x-custom': 'no' },
+            client: {
+                accept: 'application/json',
+                'content-type': 'application/json',
+                'if-none-match': '"v1"',
+                'x-custom': 'no'
+            },
             user: undefined,
             forwardedFor: undefined,
             policy
         });
-        expect(headers).toEqual({ accept: 'application/json', 'content-type': 'application/json', 'if-none-match': '"v1"' });
+        expect(headers).toEqual({
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'if-none-match': '"v1"'
+        });
     });
 
     it('acts for an organisation: the user is the organisation and the person is the individual', () => {
@@ -104,31 +113,58 @@ describe('buildUpstreamHeaders', () => {
 
     it('names the IdP after the display name for local users when it is allowed', () => {
         const local: UpstreamUser = { ...ana, idp: 'local', userId: 'u-ana', displayName: 'ACME Ltd' };
-        const allowed = buildUpstreamHeaders({ client: {}, user: local, forwardedFor: undefined, policy: { ...policy, allowLocalEori: true } });
+        const allowed = buildUpstreamHeaders({
+            client: {},
+            user: local,
+            forwardedFor: undefined,
+            policy: { ...policy, allowLocalEori: true }
+        });
         const refused = buildUpstreamHeaders({ client: {}, user: local, forwardedFor: undefined, policy });
         expect(allowed['X-IDP-ID']).toBe('ACME Ltd');
         expect(refused['X-IDP-ID']).toBe('local');
     });
 
     it('adds the issuer only when the user has one', () => {
-        const headers = buildUpstreamHeaders({ client: {}, user: { ...ana, issuerDid: 'did:web:issuer.example' }, forwardedFor: undefined, policy });
+        const headers = buildUpstreamHeaders({
+            client: {},
+            user: { ...ana, issuerDid: 'did:web:issuer.example' },
+            forwardedFor: undefined,
+            policy
+        });
         expect(headers['X-ISSUER-DID']).toBe('did:web:issuer.example');
-        expect(buildUpstreamHeaders({ client: {}, user: ana, forwardedFor: undefined, policy })).not.toHaveProperty('X-ISSUER-DID');
+        expect(buildUpstreamHeaders({ client: {}, user: ana, forwardedFor: undefined, policy })).not.toHaveProperty(
+            'X-ISSUER-DID'
+        );
     });
 
     it('never sends the acceptance of the terms: not the one of the client, nor one the profile may carry', () => {
         const profile = { ...ana, agreedOnTerms: true } as UpstreamUser;
-        const headers = buildUpstreamHeaders({ client: { 'x-terms-accepted': 'true' }, user: profile, forwardedFor: undefined, policy });
+        const headers = buildUpstreamHeaders({
+            client: { 'x-terms-accepted': 'true' },
+            user: profile,
+            forwardedFor: undefined,
+            policy
+        });
         expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('x-terms-accepted');
     });
 
     it('does not send the token when propagation is off', () => {
-        const headers = buildUpstreamHeaders({ client: {}, user: ana, forwardedFor: undefined, policy: { ...policy, propagateToken: false } });
+        const headers = buildUpstreamHeaders({
+            client: {},
+            user: ana,
+            forwardedFor: undefined,
+            policy: { ...policy, propagateToken: false }
+        });
         expect(headers).not.toHaveProperty('Authorization');
     });
 
     it('falls back to the username when there is no display name', () => {
-        const headers = buildUpstreamHeaders({ client: {}, user: { ...ana, displayName: '' }, forwardedFor: undefined, policy });
+        const headers = buildUpstreamHeaders({
+            client: {},
+            user: { ...ana, displayName: '' },
+            forwardedFor: undefined,
+            policy
+        });
         expect(headers['X-Display-Name']).toBe('ana');
     });
 

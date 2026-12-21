@@ -21,7 +21,10 @@ const ID = 'urn:ngsi-ld:organization:7a1c0f3e';
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__REVENUE__HOST: '127.0.0.1', BAE_UPSTREAMS__REVENUE__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__REVENUE__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__REVENUE__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -38,18 +41,20 @@ beforeEach(() => {
     upstream.answer((res) => upstream.json(res, 200, '{"id":"doc"}'));
 });
 
-const call = (path: string, init: { method?: string } = {}) =>
-    fetch(`${url}${path}`, { ...init, headers: LOGGED_IN });
+const call = (path: string, init: { method?: string } = {}) => fetch(`${url}${path}`, { ...init, headers: LOGGED_IN });
 
 // fetch normalises dot segments, so what an attacker sends is sent here exactly as written
 const raw = (path: string): Promise<{ status: number; body: string }> =>
     new Promise((resolve, reject) => {
         const target = new URL(url);
-        const req = request({ host: target.hostname.replace(/^\[|\]$/g, ''), port: target.port, path, headers: LOGGED_IN }, (res) => {
-            let body = '';
-            res.on('data', (chunk: Buffer) => (body += chunk.toString()));
-            res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
-        });
+        const req = request(
+            { host: target.hostname.replace(/^\[|\]$/g, ''), port: target.port, path, headers: LOGGED_IN },
+            (res) => {
+                let body = '';
+                res.on('data', (chunk: Buffer) => (body += chunk.toString()));
+                res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+            }
+        );
         req.on('error', reject);
         req.end();
     });
@@ -62,7 +67,11 @@ describe('GET /revenue/dashboard/:id', () => {
         expect(await res.json()).toEqual({ id: 'doc' });
         expect(upstream.seen?.method).toBe('GET');
         expect(upstream.seen?.url).toBe(`/revenue/dashboard/${encodeURIComponent(ID)}`);
-        expect(upstream.seen?.headers).toMatchObject({ 'x-actor-id': 'u-ana', 'x-party-id': 'p-ana', 'x-roles': 'buyer,' });
+        expect(upstream.seen?.headers).toMatchObject({
+            'x-actor-id': 'u-ana',
+            'x-party-id': 'p-ana',
+            'x-roles': 'buyer,'
+        });
     });
 
     it('keeps the query it was given', async () => {

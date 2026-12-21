@@ -9,7 +9,10 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 const aimDataOf = (extra: unknown): Json | undefined => {
     try {
         const parsed: unknown = typeof extra === 'string' ? JSON.parse(extra) : extra;
-        const user = typeof parsed === 'object' && parsed !== null ? ((parsed as Json)['aimData'] as Json | undefined)?.['user'] : undefined;
+        const user =
+            typeof parsed === 'object' && parsed !== null
+                ? ((parsed as Json)['aimData'] as Json | undefined)?.['user']
+                : undefined;
         return typeof user === 'object' && user !== null ? (user as Json) : undefined;
     } catch {
         return undefined;

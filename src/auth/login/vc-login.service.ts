@@ -121,7 +121,7 @@ export class VcLoginService {
     }
 
     /** The credential of a certification that the user showed: what the portal needs to upload the certificate. */
-    async pollCertificate(state: unknown): Promise<{ vc: string, subject: Record<string, unknown> }> {
+    async pollCertificate(state: unknown): Promise<{ vc: string; subject: Record<string, unknown> }> {
         if (this.config.auth.vc.isRedirection) {
             throw new NotFoundError('Not found');
         }

@@ -4,5 +4,9 @@ import { ServiceSpecifications } from './service-specifications';
 import { TmfModule } from '../tmf.module';
 import { ServiceController } from './service.controller';
 
-@Module({ imports: [TmfModule, FileServiceModule], controllers: [ServiceController], providers: [ServiceSpecifications] })
+@Module({
+    imports: [TmfModule, FileServiceModule],
+    controllers: [ServiceController],
+    providers: [ServiceSpecifications]
+})
 export class ServiceModule {}

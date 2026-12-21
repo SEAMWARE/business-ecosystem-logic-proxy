@@ -6,10 +6,10 @@ import { bodyOf, urlOf } from '../../testing/fetch-input';
 const REDIRECT = 'https://bae.example.org/auth/github/callback';
 
 const setup = (
-    answer: { status?: number, body: unknown } = { body: { access_token: 'at', refresh_token: 'rt', expires_in: 600 } },
+    answer: { status?: number; body: unknown } = { body: { access_token: 'at', refresh_token: 'rt', expires_in: 600 } },
     extra: Partial<OAuth2LoginOptions> = {}
 ) => {
-    const requests: { url: string, headers: Headers, body: URLSearchParams }[] = [];
+    const requests: { url: string; headers: Headers; body: URLSearchParams }[] = [];
     const fetcher = ((input: RequestInfo | URL, init?: RequestInit) => {
         requests.push({
             url: urlOf(input),

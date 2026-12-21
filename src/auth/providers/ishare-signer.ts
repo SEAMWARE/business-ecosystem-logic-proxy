@@ -23,7 +23,7 @@ export class IshareSigner {
     }
 
     /** The signed request of the authorization: what the user asks for, so that nobody can change it on the way. */
-    request(claims: { clientId: string, idpId: string, params: Record<string, string> }): string {
+    request(claims: { clientId: string; idpId: string; params: Record<string, string> }): string {
         const iat = this.now();
         return this.sign({
             jti: randomUUID(),

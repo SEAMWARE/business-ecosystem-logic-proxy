@@ -12,6 +12,15 @@ import { TmfModule } from '../tmf/tmf.module';
 @Module({
     imports: [TmfModule],
     controllers: [PortalConfigController, AdminConfigController],
-    providers: [PortalConfigService, PortalConfigContributors, AdminConfigService, SearchSettings, { provide: ConfigDocumentRepository, useValue: { findById: () => Promise.resolve(undefined), upsert: () => Promise.resolve() } }]
+    providers: [
+        PortalConfigService,
+        PortalConfigContributors,
+        AdminConfigService,
+        SearchSettings,
+        {
+            provide: ConfigDocumentRepository,
+            useValue: { findById: () => Promise.resolve(undefined), upsert: () => Promise.resolve() }
+        }
+    ]
 })
 export class FakePortalModule {}

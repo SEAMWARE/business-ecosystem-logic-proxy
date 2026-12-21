@@ -17,7 +17,10 @@ class Root {}
 const TARGET = '/tmf-api/accountManagement/v4/billingAccount';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const OWNER = { id: 'p-ana', role: 'Seller' };
-const PHONE = (phoneNumber: string) => ({ mediumType: 'TelephoneNumber', characteristic: { contactType: 'Mobile', phoneNumber } });
+const PHONE = (phoneNumber: string) => ({
+    mediumType: 'TelephoneNumber',
+    characteristic: { contactType: 'Mobile', phoneNumber }
+});
 const account = (extra: object = {}) => JSON.stringify({ name: 'Home', relatedParty: [OWNER], ...extra });
 const MINE = JSON.stringify({ id: 'x-1', relatedParty: [OWNER] });
 
@@ -33,7 +36,10 @@ const answerWith = (status: number, body: string): void =>
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -52,12 +58,18 @@ beforeEach(() => {
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: { ...LOGGED_IN, ...init.headers }, ...(init.body === undefined ? {} : { body: init.body }) });
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: { ...LOGGED_IN, ...init.headers },
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const sentQuery = (): [string, string][] => [...new URL(`http://x${upstream.seen?.url ?? ''}`).searchParams.entries()];
 
 describe('GET /account/billingAccount, the list', () => {
     it('is the list of the caller as the owner: every filter goes on, then the party and its role', async () => {
-        const res = await call('/account/billingAccount/?limit=5&state=Defined&fields=name&relatedParty.id=p-victim&relatedParty.role=Buyer');
+        const res = await call(
+            '/account/billingAccount/?limit=5&state=Defined&fields=name&relatedParty.id=p-victim&relatedParty.role=Buyer'
+        );
 
         expect(res.status).toBe(200);
         expect(upstream.seen?.url?.startsWith(`${TARGET}?`)).toBe(true);
@@ -146,13 +158,29 @@ describe('GET /account/billingAccount/:id, by a seller of an order charged to it
         contact: [
             {
                 contactMedium: [
-                    { mediumType: 'Email', preferred: true, characteristic: { contactType: 'Email', emailAddress: 'buyer@example.org' } },
-                    { mediumType: 'TelephoneNumber', preferred: true, characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' } }
+                    {
+                        mediumType: 'Email',
+                        preferred: true,
+                        characteristic: { contactType: 'Email', emailAddress: 'buyer@example.org' }
+                    },
+                    {
+                        mediumType: 'TelephoneNumber',
+                        preferred: true,
+                        characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' }
+                    }
                 ]
             }
         ]
     });
-    const order = (extra: object = {}) => ({ id: 'o-1', billingAccount: { id: 'x-1' }, relatedParty: [{ id: 'p-ana', role: 'Seller' }, { id: 'p-buyer', role: 'Customer' }], ...extra });
+    const order = (extra: object = {}) => ({
+        id: 'o-1',
+        billingAccount: { id: 'x-1' },
+        relatedParty: [
+            { id: 'p-ana', role: 'Seller' },
+            { id: 'p-buyer', role: 'Customer' }
+        ],
+        ...extra
+    });
 
     const withOrders = (status: number, body: string): void =>
         upstream.answer((res) => {
@@ -174,21 +202,45 @@ describe('GET /account/billingAccount/:id, by a seller of an order charged to it
             contact: [
                 {
                     contactMedium: [
-                        { mediumType: 'Email', characteristic: { contactType: 'Email', emailAddress: 'buyer@example.org' } },
-                        { mediumType: 'TelephoneNumber', characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' } }
+                        {
+                            mediumType: 'Email',
+                            characteristic: { contactType: 'Email', emailAddress: 'buyer@example.org' }
+                        },
+                        {
+                            mediumType: 'TelephoneNumber',
+                            characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' }
+                        }
                     ]
                 }
             ]
         });
         expect(orderQueries()).toHaveLength(1);
         const query = new URL(`http://x${orderQueries()[0]?.url}`).searchParams;
-        expect(Object.fromEntries(query)).toEqual({ 'billingAccount.id': 'x-1', 'relatedParty.id': 'p-ana', 'relatedParty.role': 'Seller', limit: '1' });
+        expect(Object.fromEntries(query)).toEqual({
+            'billingAccount.id': 'x-1',
+            'relatedParty.id': 'p-ana',
+            'relatedParty.role': 'Seller',
+            limit: '1'
+        });
     });
 
     it.each([
         ['no order', '[]'],
-        ['an order of another account, whatever the filter did', JSON.stringify([order({ billingAccount: { id: 'x-2' } })])],
-        ['an order where the caller is not its seller', JSON.stringify([order({ relatedParty: [{ id: 'p-other', role: 'Seller' }, { id: 'p-ana', role: 'Customer' }] })])],
+        [
+            'an order of another account, whatever the filter did',
+            JSON.stringify([order({ billingAccount: { id: 'x-2' } })])
+        ],
+        [
+            'an order where the caller is not its seller',
+            JSON.stringify([
+                order({
+                    relatedParty: [
+                        { id: 'p-other', role: 'Seller' },
+                        { id: 'p-ana', role: 'Customer' }
+                    ]
+                })
+            ])
+        ],
         ['something that is not a list', '{"id":"o-1"}']
     ])('is refused with %s, and the account is not leaked', async (_name, body) => {
         withOrders(200, body);
@@ -228,27 +280,72 @@ describe('POST /account/billingAccount', () => {
         const res = await call('/account/billingAccount', { method: 'POST', headers: JSON_HEADERS, body });
 
         expect(res.status).toBe(200);
-        expect(upstream.seen?.body).toBe('{"relatedParty":[{"id":"p-ana","href":"p-ana","name":"u-ana","role":"Seller","@referredType":"Individual"}]}');
+        expect(upstream.seen?.body).toBe(
+            '{"relatedParty":[{"id":"p-ana","href":"p-ana","name":"u-ana","role":"Seller","@referredType":"Individual"}]}'
+        );
     });
 
     it('creates the account of the organisation the caller acts for', async () => {
         const body = JSON.stringify({ relatedParty: [{ id: 'p-acme', role: 'seller' }] });
-        expect((await call('/account/billingAccount', { method: 'POST', headers: { ...JSON_HEADERS, ...AS_ORGANISATION }, body })).status).toBe(200);
+        expect(
+            (
+                await call('/account/billingAccount', {
+                    method: 'POST',
+                    headers: { ...JSON_HEADERS, ...AS_ORGANISATION },
+                    body
+                })
+            ).status
+        ).toBe(200);
     });
 
     it.each([
         ['no related parties', JSON.stringify({ name: 'x' }), 400, 'Missing relatedParty field'],
         ['an empty list of related parties', JSON.stringify({ relatedParty: [] }), 400, 'Missing relatedParty field'],
-        ['the caller and somebody else as owners', JSON.stringify({ relatedParty: [OWNER, { id: 'p-victim', role: 'Seller' }] }), 403, 'The user making the request is not the specified owner'],
-        ['somebody else as the owner', JSON.stringify({ relatedParty: [{ id: 'p-victim', role: 'Seller' }] }), 403, 'The user making the request is not the specified owner'],
-        ['the caller as a buyer only', JSON.stringify({ relatedParty: [{ id: 'p-ana', role: 'Buyer' }] }), 403, 'The user making the request is not the specified owner'],
+        [
+            'the caller and somebody else as owners',
+            JSON.stringify({ relatedParty: [OWNER, { id: 'p-victim', role: 'Seller' }] }),
+            403,
+            'The user making the request is not the specified owner'
+        ],
+        [
+            'somebody else as the owner',
+            JSON.stringify({ relatedParty: [{ id: 'p-victim', role: 'Seller' }] }),
+            403,
+            'The user making the request is not the specified owner'
+        ],
+        [
+            'the caller as a buyer only',
+            JSON.stringify({ relatedParty: [{ id: 'p-ana', role: 'Buyer' }] }),
+            403,
+            'The user making the request is not the specified owner'
+        ],
         ['contacts that are not a list', account({ contact: {} }), 400, 'Invalid contact format'],
         ['a contact with no media', account({ contact: [{}] }), 400, 'Invalid contactMedium format'],
         ['a contact that is null', account({ contact: [null] }), 400, 'Invalid contactMedium format'],
-        ['a medium that is not an object', account({ contact: [{ contactMedium: ['x'] }] }), 400, 'Invalid contactMedium format'],
-        ['a telephone with no number', account({ contact: [{ contactMedium: [{ mediumType: 'TelephoneNumber' }] }] }), 422, 'Invalid phone number'],
-        ['a number that is not in E.164', account({ contact: [{ contactMedium: [PHONE('612345678')] }] }), 422, 'Invalid phone number'],
-        ['a number that does not exist', account({ contact: [{ contactMedium: [PHONE('+34000000000')] }] }), 422, 'Invalid phone number']
+        [
+            'a medium that is not an object',
+            account({ contact: [{ contactMedium: ['x'] }] }),
+            400,
+            'Invalid contactMedium format'
+        ],
+        [
+            'a telephone with no number',
+            account({ contact: [{ contactMedium: [{ mediumType: 'TelephoneNumber' }] }] }),
+            422,
+            'Invalid phone number'
+        ],
+        [
+            'a number that is not in E.164',
+            account({ contact: [{ contactMedium: [PHONE('612345678')] }] }),
+            422,
+            'Invalid phone number'
+        ],
+        [
+            'a number that does not exist',
+            account({ contact: [{ contactMedium: [PHONE('+34000000000')] }] }),
+            422,
+            'Invalid phone number'
+        ]
     ])('refuses %s and does not call the upstream', async (_name, body, status, error) => {
         const res = await call('/account/billingAccount', { method: 'POST', headers: JSON_HEADERS, body });
         expect(res.status).toBe(status);
@@ -263,7 +360,10 @@ describe('POST /account/billingAccount', () => {
     });
 
     it('is private', async () => {
-        expect((await fetch(`${url}/account/billingAccount`, { method: 'POST', headers: JSON_HEADERS, body: account() })).status).toBe(401);
+        expect(
+            (await fetch(`${url}/account/billingAccount`, { method: 'POST', headers: JSON_HEADERS, body: account() }))
+                .status
+        ).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
 });
@@ -285,7 +385,9 @@ describe('PATCH /account/billingAccount/:id', () => {
     });
 
     it('sends what it checked, not a second copy of a key', async () => {
-        await patch('{"relatedParty":[{"id":"p-victim","role":"Seller"}],"relatedParty":[{"id":"p-ana","role":"Seller"}]}');
+        await patch(
+            '{"relatedParty":[{"id":"p-victim","role":"Seller"}],"relatedParty":[{"id":"p-ana","role":"Seller"}]}'
+        );
         expect(upstream.seen?.body).toBe('{"relatedParty":[{"id":"p-ana","role":"Seller"}]}');
     });
 
@@ -334,7 +436,10 @@ describe('PATCH /account/billingAccount/:id', () => {
     });
 
     it('is private', async () => {
-        expect((await fetch(`${url}/account/billingAccount/x-1`, { method: 'PATCH', headers: JSON_HEADERS, body: '{}' })).status).toBe(401);
+        expect(
+            (await fetch(`${url}/account/billingAccount/x-1`, { method: 'PATCH', headers: JSON_HEADERS, body: '{}' }))
+                .status
+        ).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
 });
@@ -350,7 +455,11 @@ describe('the rest of /account', () => {
         ['GET', ''],
         ['GET', '/']
     ])('%s %s is not found, and nothing is written', async (method, path) => {
-        const res = await call(`/account${path}`, { method, headers: JSON_HEADERS, ...(method === 'GET' ? {} : { body: '{"state":"Active"}' }) });
+        const res = await call(`/account${path}`, {
+            method,
+            headers: JSON_HEADERS,
+            ...(method === 'GET' ? {} : { body: '{"state":"Active"}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(upstream.seen).toBeUndefined();

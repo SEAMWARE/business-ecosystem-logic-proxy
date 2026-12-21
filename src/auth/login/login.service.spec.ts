@@ -13,7 +13,7 @@ import { LoginService, sitePath } from './login.service';
 const CALLBACK = 'https://bae.example.org/auth/local/callback';
 
 class FakeProvider implements IdentityProvider, LoginCapable {
-    finishes: { url: string, checks: LoginChecks }[] = [];
+    finishes: { url: string; checks: LoginChecks }[] = [];
     fails = false;
     private counter = 0;
 

@@ -66,7 +66,12 @@ export class PlatformBootstrap {
         const defaultCatalogId = await this.ensureDefaultCatalog();
         const categories = await this.ensureSystemCategories(defaultCatalogId);
         await this.reconcileDefaultCatalog(defaultCatalogId, Object.values(categories));
-        return { defaultCatalogId, systemCategoryIds: Object.fromEntries(Object.entries(categories).map(([key, category]) => [key, category.id])) };
+        return {
+            defaultCatalogId,
+            systemCategoryIds: Object.fromEntries(
+                Object.entries(categories).map(([key, category]) => [key, category.id])
+            )
+        };
     }
 
     // ---- Default catalog
@@ -74,9 +79,15 @@ export class PlatformBootstrap {
     private async saveDefaultCatalogId(catalogId: string): Promise<void> {
         const [first, ...extra] = await this.records.list('defaultcatalog');
         if (first === undefined) {
-            await this.records.ensureUniqueIds('defaultcatalog').catch((error: unknown) => this.log.warn('The default catalog record could not be made unique', { err: error }));
+            await this.records
+                .ensureUniqueIds('defaultcatalog')
+                .catch((error: unknown) =>
+                    this.log.warn('The default catalog record could not be made unique', { err: error })
+                );
             try {
-                await this.records.insert('defaultcatalog', this.settings.records.defaultCatalog, { default_id: catalogId });
+                await this.records.insert('defaultcatalog', this.settings.records.defaultCatalog, {
+                    default_id: catalogId
+                });
                 return;
             } catch (error) {
                 if (!(error instanceof DuplicateRecordError)) {
@@ -93,7 +104,9 @@ export class PlatformBootstrap {
     }
 
     private async findMarkedDefaultCatalogs(): Promise<Catalog[]> {
-        return (await this.catalogs.listCatalogs({ catalogType: DEFAULT_CATALOG_TYPE })).filter((catalog) => this.isSystemDefaultCatalog(catalog));
+        return (await this.catalogs.listCatalogs({ catalogType: DEFAULT_CATALOG_TYPE })).filter((catalog) =>
+            this.isSystemDefaultCatalog(catalog)
+        );
     }
 
     async ensureDefaultCatalog(): Promise<string> {
@@ -105,8 +118,12 @@ export class PlatformBootstrap {
             }
             const records = await this.records.list('defaultcatalog');
             if (records.length !== 1 || records[0]?.['default_id'] !== configured) {
-                if (records.some((record) => text(record['default_id']) !== '' && record['default_id'] !== configured)) {
-                    this.log.warn(`The default catalog set in the configuration (${configured}) is not the stored one: the configured one is used`);
+                if (
+                    records.some((record) => text(record['default_id']) !== '' && record['default_id'] !== configured)
+                ) {
+                    this.log.warn(
+                        `The default catalog set in the configuration (${configured}) is not the stored one: the configured one is used`
+                    );
                 }
                 await this.saveDefaultCatalogId(configured);
             }
@@ -119,7 +136,9 @@ export class PlatformBootstrap {
             const stored = text(record['default_id']);
             if (stored !== '' && (await this.catalogs.getCatalog(stored)) !== null) {
                 if (records.length > 1) {
-                    this.log.warn(`There are ${records.length} default catalog records: only the one of ${stored} is kept`);
+                    this.log.warn(
+                        `There are ${records.length} default catalog records: only the one of ${stored} is kept`
+                    );
                     await this.saveDefaultCatalogId(stored);
                 }
                 return stored;
@@ -139,11 +158,17 @@ export class PlatformBootstrap {
         // other type. It is marked, so that from now on it is found as the others are
         const name = this.settings.defaultCatalogName;
         const unmarked = (await this.catalogs.listCatalogs({ name })).filter(
-            (catalog) => catalog.name === name && !catalog.catalogType && !this.hasSeller(catalog) && (catalog.lifecycleStatus ?? '').toLowerCase() !== 'retired'
+            (catalog) =>
+                catalog.name === name &&
+                !catalog.catalogType &&
+                !this.hasSeller(catalog) &&
+                (catalog.lifecycleStatus ?? '').toLowerCase() !== 'retired'
         );
         if (unmarked.length > 0) {
             const adopted = smallestId(unmarked);
-            this.log.info(`The catalog ${adopted} has the name and the owner of the default catalog and no mark: it is the default catalog`);
+            this.log.info(
+                `The catalog ${adopted} has the name and the owner of the default catalog and no mark: it is the default catalog`
+            );
             await this.catalogs.updateCatalog(adopted, { catalogType: DEFAULT_CATALOG_TYPE });
             await this.saveDefaultCatalogId(adopted);
             return adopted;
@@ -172,7 +197,9 @@ export class PlatformBootstrap {
     // ---- System categories
 
     private async readSystemCategoryIds(): Promise<Record<string, string>> {
-        return Object.fromEntries((await this.records.list('systemcategory')).map((record) => [record.id, text(record['category_id'])]));
+        return Object.fromEntries(
+            (await this.records.list('systemcategory')).map((record) => [record.id, text(record['category_id'])])
+        );
     }
 
     // Stores the id of the category of a key unless there is one already, and gives the id that is stored. When the one that is stored
@@ -182,7 +209,11 @@ export class PlatformBootstrap {
             await this.records.update('systemcategory', key, { category_id: categoryId });
             return categoryId;
         }
-        await this.records.ensureUniqueIds('systemcategory').catch((error: unknown) => this.log.warn('The system category records could not be made unique', { err: error }));
+        await this.records
+            .ensureUniqueIds('systemcategory')
+            .catch((error: unknown) =>
+                this.log.warn('The system category records could not be made unique', { err: error })
+            );
         try {
             await this.records.insert('systemcategory', key, { category_id: categoryId });
             return categoryId;
@@ -205,7 +236,10 @@ export class PlatformBootstrap {
         return ids;
     }
 
-    private async ensureSystemCategory(definition: PlatformSettings['systemCategories'][number], owned: Set<string>): Promise<Category> {
+    private async ensureSystemCategory(
+        definition: PlatformSettings['systemCategories'][number],
+        owned: Set<string>
+    ): Promise<Category> {
         // 1. The one that is stored, when it still exists
         const stored = (await this.readSystemCategoryIds())[definition.key] ?? '';
         if (stored !== '') {
@@ -224,18 +258,27 @@ export class PlatformBootstrap {
         const adopted = candidates.toSorted((a, b) => (a.id < b.id ? -1 : 1))[0];
         if (adopted !== undefined) {
             if (candidates.length > 1) {
-                this.log.warn(`There are ${candidates.length} root categories named ${definition.name}: the one with the smallest id is used`);
+                this.log.warn(
+                    `There are ${candidates.length} root categories named ${definition.name}: the one with the smallest id is used`
+                );
             }
             const registered = await this.saveSystemCategoryId(definition.key, adopted.id, replacing);
             return registered === adopted.id ? adopted : await this.requiredCategory(registered);
         }
 
         // 3. A new one
-        const created = await this.catalogs.createCategory({ name: definition.name, description: definition.description, isRoot: true, lifecycleStatus: 'Launched' });
+        const created = await this.catalogs.createCategory({
+            name: definition.name,
+            description: definition.description,
+            isRoot: true,
+            lifecycleStatus: 'Launched'
+        });
         this.log.info(`The system category ${definition.key} was created: ${created.id}`);
         const registered = await this.saveSystemCategoryId(definition.key, created.id, replacing);
         if (registered !== created.id) {
-            this.log.info(`The system category ${definition.key} was created first by another replica: ${created.id} is deleted`);
+            this.log.info(
+                `The system category ${definition.key} was created first by another replica: ${created.id} is deleted`
+            );
             await this.catalogs.deleteCategory(created.id);
             return this.requiredCategory(registered);
         }
@@ -271,7 +314,14 @@ export class PlatformBootstrap {
             return false;
         }
         await this.catalogs.updateCatalog(defaultCatalogId, {
-            category: [...current, ...missing.map((category) => ({ id: category.id, href: category.href ?? category.id, name: category.name }))]
+            category: [
+                ...current,
+                ...missing.map((category) => ({
+                    id: category.id,
+                    href: category.href ?? category.id,
+                    name: category.name
+                }))
+            ]
         });
         this.log.info(`${missing.length} system categories were added to the default catalog`);
         return true;
@@ -289,7 +339,11 @@ export class PlatformBootstrap {
             await this.records.update('supportpackagespec', record, { spec_id: specId });
             return specId;
         }
-        await this.records.ensureUniqueIds('supportpackagespec').catch((error: unknown) => this.log.warn('The support package spec record could not be made unique', { err: error }));
+        await this.records
+            .ensureUniqueIds('supportpackagespec')
+            .catch((error: unknown) =>
+                this.log.warn('The support package spec record could not be made unique', { err: error })
+            );
         try {
             await this.records.insert('supportpackagespec', record, { spec_id: specId });
             return specId;
@@ -318,10 +372,14 @@ export class PlatformBootstrap {
         const replacing = stored !== '';
 
         // 2. One the software API has already: the checks are repeated here, since what is taken must be the support package spec
-        const existing = (await this.software.listResourceSpecs({ '@type': SUPPORT_SPECIFICATION_TYPE })).filter((spec) => spec['@type'] === SUPPORT_SPECIFICATION_TYPE);
+        const existing = (await this.software.listResourceSpecs({ '@type': SUPPORT_SPECIFICATION_TYPE })).filter(
+            (spec) => spec['@type'] === SUPPORT_SPECIFICATION_TYPE
+        );
         if (existing.length > 0) {
             if (existing.length > 1) {
-                this.log.warn(`There are ${existing.length} support package specs: the one with the smallest id is used`);
+                this.log.warn(
+                    `There are ${existing.length} support package specs: the one with the smallest id is used`
+                );
             }
             const registered = await this.saveSupportPackageSpecId(smallestId(existing), replacing);
             this.log.info(`The support package spec ${registered} was found in the software API`);

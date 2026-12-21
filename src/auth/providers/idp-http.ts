@@ -25,7 +25,12 @@ export class IdpError extends Error {
  * One call to an identity provider, answered as JSON. A non-2xx status, a timeout and an unreadable answer all reject; the message
  * carries the status and never the body, which may hold tokens.
  */
-export const requestJson = async (fetcher: Fetcher, url: string, init: RequestInit, timeoutMs: number): Promise<Record<string, unknown>> => {
+export const requestJson = async (
+    fetcher: Fetcher,
+    url: string,
+    init: RequestInit,
+    timeoutMs: number
+): Promise<Record<string, unknown>> => {
     const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
         throw new IdpError(`The identity provider answered ${response.status}`, response.status);

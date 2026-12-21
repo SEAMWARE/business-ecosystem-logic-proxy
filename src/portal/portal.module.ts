@@ -7,5 +7,10 @@ import { PortalConfigContributors } from './portal-config-contributors';
 import { PortalConfigController } from './portal-config.controller';
 import { PortalConfigService } from './portal-config.service';
 
-@Module({ imports: [ConfigStoreModule, TmfModule], controllers: [PortalConfigController, AdminConfigController], providers: [PortalConfigService, AdminConfigService, PortalConfigContributors], exports: [PortalConfigContributors] })
+@Module({
+    imports: [ConfigStoreModule, TmfModule],
+    controllers: [PortalConfigController, AdminConfigController],
+    providers: [PortalConfigService, AdminConfigService, PortalConfigContributors],
+    exports: [PortalConfigContributors]
+})
 export class PortalModule {}

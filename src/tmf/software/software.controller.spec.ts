@@ -155,7 +155,7 @@ beforeEach(() => {
     });
 });
 
-const call = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
+const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
     fetch(`${url}/software${path}`, {
         method: init.method ?? 'GET',
         headers: init.headers ?? {},

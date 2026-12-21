@@ -369,7 +369,7 @@ export const envNameFor = (key: string): string =>
         .join('__')}`;
 
 /** Translates the variables of the legacy application into the keys of the new configuration. */
-export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject, used: LegacyVariable[] } => {
+export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject; used: LegacyVariable[] } => {
     const values: PlainObject = {};
     const used: LegacyVariable[] = [];
     for (const rule of RULES) {
@@ -378,7 +378,15 @@ export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject
             continue;
         }
         if (typeof built === 'string') {
-            setPath(values, rule.key.split('.'), LIST_KEYS.has(rule.key) ? (JSON.parse(built) as string[]) : JSON_KEYS.has(rule.key) ? parseJsonOrText(built) : built);
+            setPath(
+                values,
+                rule.key.split('.'),
+                LIST_KEYS.has(rule.key)
+                    ? (JSON.parse(built) as string[])
+                    : JSON_KEYS.has(rule.key)
+                      ? parseJsonOrText(built)
+                      : built
+            );
         } else {
             for (const [name, value] of Object.entries(built)) {
                 setPath(values, [...rule.key.split('.'), name], value);

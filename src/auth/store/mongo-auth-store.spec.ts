@@ -36,7 +36,11 @@ describe('MongoAuthStore', () => {
     it('gives back what was stored, and nothing for a key it does not have', async () => {
         await store().set('profile:token-1', { id: 'u1', refreshToken: 'r1', roles: [{ name: 'seller' }] }, 1000);
 
-        expect(await store().get('profile:token-1')).toEqual({ id: 'u1', refreshToken: 'r1', roles: [{ name: 'seller' }] });
+        expect(await store().get('profile:token-1')).toEqual({
+            id: 'u1',
+            refreshToken: 'r1',
+            roles: [{ name: 'seller' }]
+        });
         expect(await store().get('profile:other')).toBeUndefined();
     });
 

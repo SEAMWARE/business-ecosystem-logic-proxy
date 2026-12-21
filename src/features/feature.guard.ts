@@ -13,7 +13,10 @@ export class FeatureGuard implements CanActivate {
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
-        const flag = this.reflector.getAllAndOverride<Feature | undefined>(REQUIRED_FEATURE, [context.getHandler(), context.getClass()]);
+        const flag = this.reflector.getAllAndOverride<Feature | undefined>(REQUIRED_FEATURE, [
+            context.getHandler(),
+            context.getClass()
+        ]);
         if (flag === undefined || (await this.flags.isEnabled(flag))) {
             return true;
         }

@@ -1,5 +1,12 @@
 import type { IdentityClaims, ProfileOrganization } from '../profile/user-profile';
-import type { IdentityProvider, IdentityTokens, LoginCapable, LoginChecks, LoginOutcome, LoginStart } from './identity-provider';
+import type {
+    IdentityProvider,
+    IdentityTokens,
+    LoginCapable,
+    LoginChecks,
+    LoginOutcome,
+    LoginStart
+} from './identity-provider';
 import { IdpError, requestJson, tokensOf, idpFetch, type Fetcher } from './idp-http';
 import { jwtPayload } from './jwt-payload';
 import { OidcLogin } from './oidc-login';
@@ -21,7 +28,8 @@ export interface KeycloakOptions {
     fetcher?: Fetcher;
 }
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
+const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 
 /**
  * Keycloak: the user is asked to the user info endpoint of the realm. The roles are the ones of the client in the access token and
@@ -49,7 +57,12 @@ export class KeycloakProvider implements IdentityProvider, LoginCapable {
     }
 
     async claimsOf(accessToken: string): Promise<IdentityClaims> {
-        const info = await requestJson(this.fetcher, `${this.realmUrl}/userinfo`, { headers: { authorization: `Bearer ${accessToken}` } }, this.options.timeoutMs);
+        const info = await requestJson(
+            this.fetcher,
+            `${this.realmUrl}/userinfo`,
+            { headers: { authorization: `Bearer ${accessToken}` } },
+            this.options.timeoutMs
+        );
         const id = info['sub'];
         if (typeof id !== 'string' || id === '') {
             throw new IdpError('The identity provider gave a user without id');
@@ -57,8 +70,13 @@ export class KeycloakProvider implements IdentityProvider, LoginCapable {
 
         // The token is the one Keycloak has just accepted, so what it says of roles and groups is Keycloak's
         const token = jwtPayload(accessToken);
-        const resource = (token?.['resource_access'] as Record<string, { roles?: unknown }> | undefined)?.[this.options.clientId];
-        const username = typeof info['preferred_username'] === 'string' && info['preferred_username'] !== '' ? info['preferred_username'] : id;
+        const resource = (token?.['resource_access'] as Record<string, { roles?: unknown }> | undefined)?.[
+            this.options.clientId
+        ];
+        const username =
+            typeof info['preferred_username'] === 'string' && info['preferred_username'] !== ''
+                ? info['preferred_username']
+                : id;
 
         return {
             id,
@@ -103,6 +121,10 @@ export class KeycloakProvider implements IdentityProvider, LoginCapable {
     private async organizationOf(group: string): Promise<ProfileOrganization> {
         // A name that cannot be found is not a reason to refuse the user: the group is then the name
         const name = await this.options.organizationName(group).catch(() => undefined);
-        return { id: group, name: name ?? group, roles: this.options.organizationRoles.map((role) => ({ name: role })) };
+        return {
+            id: group,
+            name: name ?? group,
+            roles: this.options.organizationRoles.map((role) => ({ name: role }))
+        };
     }
 }

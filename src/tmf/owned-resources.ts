@@ -64,7 +64,11 @@ export class OwnedResources {
      * proxy sets itself: the party of the caller and its role, last and next to each other, as the broker needs them.
      */
     async list(req: Request, res: Response, options: OwnedList): Promise<void> {
-        await this.proxy.forward(req, res, { upstream: options.upstream, path: options.path, search: `?${this.query(req, options).toString()}` });
+        await this.proxy.forward(req, res, {
+            upstream: options.upstream,
+            path: options.path,
+            search: `?${this.query(req, options).toString()}`
+        });
     }
 
     /** The query of a list of the caller: the filters of the client that are allowed, then the related party. */
@@ -79,7 +83,13 @@ export class OwnedResources {
             if (name.toLowerCase().includes('relatedparty')) {
                 continue;
             }
-            if (!FILTER_NAME.test(name) || name === 'q' || typeof value !== 'string' || !FILTER_VALUE.test(value) || hasControlCharacter(value)) {
+            if (
+                !FILTER_NAME.test(name) ||
+                name === 'q' ||
+                typeof value !== 'string' ||
+                !FILTER_VALUE.test(value) ||
+                hasControlCharacter(value)
+            ) {
                 throw new DomainError('Invalid query', 400);
             }
             params.append(name, value);
@@ -102,9 +112,15 @@ export class OwnedResources {
      * related to the resource in the role that makes it theirs, and any other answer is returned as it came.
      */
     async fetch(req: Request, options: OwnedRead): Promise<UpstreamResponse> {
-        const refusal = options.refusal ?? `You are not authorized to retrieve the specified ${options.noun} from the inventory`;
+        const refusal =
+            options.refusal ?? `You are not authorized to retrieve the specified ${options.noun} from the inventory`;
         const partyId = callerParty(req, refusal);
-        const response = await this.proxy.send(req, { upstream: options.upstream, path: options.path, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: options.upstream,
+            path: options.path,
+            method: 'GET',
+            search: ''
+        });
         if (response.status < 400 && !this.isRelated(partyId, response.body, options.role ?? 'customer')) {
             throw new ForbiddenError(refusal);
         }

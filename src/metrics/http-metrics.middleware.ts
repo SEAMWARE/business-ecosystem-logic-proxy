@@ -17,7 +17,10 @@ export class HttpMetricsMiddleware implements NestMiddleware {
             const route = typeof req.route?.path === 'string' ? `${req.baseUrl}${req.route.path}` : UNMATCHED;
             this.metrics.observeHttpRequest(req.method, route, res.statusCode, seconds);
             if (res.statusCode === 401 || res.statusCode === 403) {
-                this.metrics.authFailure(res.statusCode, route === UNMATCHED ? UNMATCHED : (route.split('/')[1] ?? UNMATCHED));
+                this.metrics.authFailure(
+                    res.statusCode,
+                    route === UNMATCHED ? UNMATCHED : (route.split('/')[1] ?? UNMATCHED)
+                );
             }
         });
         next();

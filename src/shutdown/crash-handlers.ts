@@ -22,7 +22,10 @@ export const installCrashHandlers = (logger: () => Pick<Logger, 'fatal'>, hooks:
         exit(1);
     });
     source.on('unhandledRejection', (reason: unknown) => {
-        logger().fatal({ err: reason instanceof Error ? reason : new Error(String(reason)) }, 'A promise was rejected and nobody handled it, exiting');
+        logger().fatal(
+            { err: reason instanceof Error ? reason : new Error(String(reason)) },
+            'A promise was rejected and nobody handled it, exiting'
+        );
         exit(1);
     });
 };

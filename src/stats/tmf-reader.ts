@@ -18,12 +18,21 @@ export class TmfReader {
     ) {}
 
     /** All the items of the collection that match the query. */
-    async all(upstream: UpstreamName, path: string, query: Record<string, string>, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    async all(
+        upstream: UpstreamName,
+        path: string,
+        query: Record<string, string>,
+        signal?: AbortSignal
+    ): Promise<Record<string, unknown>[]> {
         const items: Record<string, unknown>[] = [];
         const { pageSize, maxPages } = this.config.limits.readAll;
         for (let page = 0; page < maxPages; page += 1) {
             signal?.throwIfAborted();
-            const found = await this.page(upstream, path, { ...query, limit: String(pageSize), offset: String(page * pageSize) });
+            const found = await this.page(upstream, path, {
+                ...query,
+                limit: String(pageSize),
+                offset: String(page * pageSize)
+            });
             for (const item of found) {
                 if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
                     items.push(item as Record<string, unknown>);
@@ -45,13 +54,19 @@ export class TmfReader {
         return this.read(upstream, path, { query });
     }
 
-    private async read(upstream: UpstreamName, path: string, how: { query: Record<string, string> } | { search: string }): Promise<unknown[]> {
+    private async read(
+        upstream: UpstreamName,
+        path: string,
+        how: { query: Record<string, string> } | { search: string }
+    ): Promise<unknown[]> {
         let found: unknown;
         try {
             found = await this.upstream.json<unknown>({ upstream, path, method: 'GET', headers: HEADERS, ...how });
         } catch (error) {
             if (error instanceof UpstreamError) {
-                throw new BadGatewayError(`${path} could not be read (${error.kind}${error.status === undefined ? '' : ` ${error.status}`})`);
+                throw new BadGatewayError(
+                    `${path} could not be read (${error.kind}${error.status === undefined ? '' : ` ${error.status}`})`
+                );
             }
             throw error;
         }

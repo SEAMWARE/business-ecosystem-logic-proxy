@@ -10,7 +10,12 @@ import type { UpstreamPlatformApi } from './upstream-platform-api';
 const RECORDS = { defaultCatalog: 'default', supportPackageSpec: 'global' };
 const config = (bootstrap: { enabled: boolean; retryDelayMs: number }, defaultCatalogId = ''): AppConfigService =>
     ({
-        catalog: { bootstrap: { ...bootstrap, records: RECORDS }, defaultCatalogId, defaultCatalogName: 'default', systemCategories: [{ key: 'dataset', name: 'Dataset', description: 'Datasets' }] },
+        catalog: {
+            bootstrap: { ...bootstrap, records: RECORDS },
+            defaultCatalogId,
+            defaultCatalogName: 'default',
+            systemCategories: [{ key: 'dataset', name: 'Dataset', description: 'Datasets' }]
+        },
         auth: { roles: { seller: 'Seller' } }
     }) as unknown as AppConfigService;
 const logger = { setContext: () => undefined, info: () => undefined, warn: () => undefined } as unknown as PinoLogger;
@@ -19,7 +24,13 @@ let apis: FakeApis;
 let records: InMemoryPlatformRecords;
 const start = (settings: AppConfigService): { service: CatalogBootstrapService; defaults: CatalogDefaults } => {
     const defaults = new CatalogDefaults(settings);
-    const service = new CatalogBootstrapService(settings, defaults, records, apis as unknown as UpstreamPlatformApi, logger);
+    const service = new CatalogBootstrapService(
+        settings,
+        defaults,
+        records,
+        apis as unknown as UpstreamPlatformApi,
+        logger
+    );
     service.onApplicationBootstrap();
     return { service, defaults };
 };

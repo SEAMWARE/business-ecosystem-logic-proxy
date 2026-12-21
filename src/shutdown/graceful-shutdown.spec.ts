@@ -94,7 +94,10 @@ describe('exitOnSignalUntilReady', () => {
     it('stops reacting once the orderly shutdown takes over', () => {
         const signals = new EventEmitter();
         const exit = vi.fn();
-        const remove = exitOnSignalUntilReady({ signals: signals as unknown as Pick<NodeJS.Process, 'on' | 'off'>, exit });
+        const remove = exitOnSignalUntilReady({
+            signals: signals as unknown as Pick<NodeJS.Process, 'on' | 'off'>,
+            exit
+        });
 
         remove();
         signals.emit('SIGTERM');

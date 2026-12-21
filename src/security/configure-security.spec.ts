@@ -56,7 +56,11 @@ describe('security headers', () => {
             expect(res.headers.get('x-powered-by')).toBeNull();
         }
         // The 404 page brings its own, stricter policy; the others only report
-        expect(answers.map((res) => res.headers.get('content-security-policy'))).toEqual([null, "default-src 'none'", null]);
+        expect(answers.map((res) => res.headers.get('content-security-policy'))).toEqual([
+            null,
+            "default-src 'none'",
+            null
+        ]);
     });
 
     it('follow the configuration', async () => {
@@ -117,7 +121,11 @@ describe('CORS', () => {
     const preflight = (url: string, origin: string) =>
         fetch(`${url}/probe`, {
             method: 'OPTIONS',
-            headers: { origin, 'access-control-request-method': 'PATCH', 'access-control-request-headers': 'authorization,x-organization' }
+            headers: {
+                origin,
+                'access-control-request-method': 'PATCH',
+                'access-control-request-headers': 'authorization,x-organization'
+            }
         });
 
     it('lets every origin in until it is configured', async () => {
@@ -151,7 +159,9 @@ describe('the configuration of it', () => {
     it('refuses an origin that is not an origin', () => {
         const load = (env: NodeJS.ProcessEnv) => () => loadStaticConfig({ defaultsPath: DEFAULTS, env });
         expect(load({ BAE_HTTP__CORS__ORIGINS: '["portal.example.org"]' })).toThrow('http.cors.origins');
-        expect(load({ BAE_SECURITY__CSRF__TRUSTED_ORIGINS: '["http://localhost:4200/path"]' })).toThrow('security.csrf.trustedOrigins');
+        expect(load({ BAE_SECURITY__CSRF__TRUSTED_ORIGINS: '["http://localhost:4200/path"]' })).toThrow(
+            'security.csrf.trustedOrigins'
+        );
         expect(load({ BAE_SECURITY__CSRF__TRUSTED_ORIGINS: '["*"]' })).toThrow('security.csrf.trustedOrigins');
     });
 });

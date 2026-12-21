@@ -54,17 +54,39 @@ export class MarketplaceSearch {
     }
 
     /** The ids of the organisations that the engine finds for a keyword, in its order. */
-    async organizations(req: Request, query: { keyword: string | undefined; offset: string | undefined; limit: string | undefined }): Promise<string[]> {
+    async organizations(
+        req: Request,
+        query: { keyword: string | undefined; offset: string | undefined; limit: string | undefined }
+    ): Promise<string[]> {
         const keyword = query.keyword?.trim() ?? '';
-        const params = new URLSearchParams(this.pageOf({ keyword, categories: undefined, sort: undefined, offset: query.offset, limit: query.limit, organizationId: undefined }).replace(/^\?/, ''));
+        const params = new URLSearchParams(
+            this.pageOf({
+                keyword,
+                categories: undefined,
+                sort: undefined,
+                offset: query.offset,
+                limit: query.limit,
+                organizationId: undefined
+            }).replace(/^\?/, '')
+        );
         params.set('considerAllOrgs', 'false');
         const inQuery = keyword !== '' && (await this.byQuery());
         if (inQuery) {
             params.set('query', keyword);
         }
-        const path = keyword === '' || inQuery ? '/api/searchOrganizations' : `/api/searchOrganizations/${encodeURIComponent(keyword)}`;
+        const path =
+            keyword === '' || inQuery
+                ? '/api/searchOrganizations'
+                : `/api/searchOrganizations/${encodeURIComponent(keyword)}`;
         const body = JSON.stringify({ categories: [], countries: [], complianceLevels: [] });
-        const response = await this.proxy.send(req, { upstream: 'search', path, method: 'POST', body, ...AS_JSON, search: `?${params.toString()}` });
+        const response = await this.proxy.send(req, {
+            upstream: 'search',
+            path,
+            method: 'POST',
+            body,
+            ...AS_JSON,
+            search: `?${params.toString()}`
+        });
         return this.idsOf(response.status, response.body, 'organisations');
     }
 
@@ -77,10 +99,18 @@ export class MarketplaceSearch {
             body['organizationId'] = query.organizationId;
         }
         const inQuery = keyword !== '' && (await this.byQuery());
-        const path = keyword === '' || inQuery ? '/api/SearchProduct' : `/api/SearchProduct/${encodeURIComponent(keyword)}`;
+        const path =
+            keyword === '' || inQuery ? '/api/SearchProduct' : `/api/SearchProduct/${encodeURIComponent(keyword)}`;
         const page = this.pageOf(query);
         const search = inQuery ? `${page === '' ? '?' : `${page}&`}query=${encodeURIComponent(keyword)}` : page;
-        const response = await this.proxy.send(req, { upstream: 'search', path, method: 'POST', body: JSON.stringify(body), ...AS_JSON, search });
+        const response = await this.proxy.send(req, {
+            upstream: 'search',
+            path,
+            method: 'POST',
+            body: JSON.stringify(body),
+            ...AS_JSON,
+            search
+        });
         return this.idsOf(response.status, response.body, 'offerings');
     }
 
@@ -90,7 +120,9 @@ export class MarketplaceSearch {
             this.logger.warn({ statusCode: status, searching: what }, 'The search engine could not answer a search');
             throw new BadGatewayError('The search engine could not be asked');
         }
-        return (found as unknown[]).flatMap((one) => (isRecord(one) && typeof one['id'] === 'string' && isResourceId(one['id']) ? [one['id']] : []));
+        return (found as unknown[]).flatMap((one) =>
+            isRecord(one) && typeof one['id'] === 'string' && isResourceId(one['id']) ? [one['id']] : []
+        );
     }
 
     private pageOf(query: OfferingSearchQuery): string {
@@ -140,7 +172,12 @@ export class MarketplaceSearch {
         if (!isResourceId(id)) {
             throw new DomainError('Invalid query', 400);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: `/category/${encodeURIComponent(id)}`, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: `/category/${encodeURIComponent(id)}`,
+            method: 'GET',
+            search: ''
+        });
         if (response.status === 404) {
             throw new DomainError('Invalid query', 400);
         }

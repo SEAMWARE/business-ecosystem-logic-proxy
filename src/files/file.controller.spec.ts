@@ -19,11 +19,11 @@ import { FilesModule } from './files.module';
 class Root {}
 
 const fileService = new FakeUpstream();
-const FILES: Record<string, { fileId: string, labels: Record<string, string>, visibility: string, size: number }> = {
+const FILES: Record<string, { fileId: string; labels: Record<string, string>; visibility: string; size: number }> = {
     'f-own': { fileId: 'f-own', labels: { owner: 'p-shop' }, visibility: 'private', size: 5 },
     'f-other': { fileId: 'f-other', labels: { owner: 'p-bob' }, visibility: 'private', size: 5 }
 };
-const calls: { method?: string, url?: string, headers: Record<string, unknown>, body: string }[] = [];
+const calls: { method?: string; url?: string; headers: Record<string, unknown>; body: string }[] = [];
 
 let app: NestExpressApplication;
 let url: string;

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppConfigService } from '../config/app-config.service';
-import {
-    ConfigDocumentRepository,
-    type ConfigDocument
-} from '../persistence/config-store/config-document.repository';
+import { ConfigDocumentRepository, type ConfigDocument } from '../persistence/config-store/config-document.repository';
 import type { AnalyticsConfig } from './analytics-config';
 import { AnalyticsSettings } from './analytics-settings';
 

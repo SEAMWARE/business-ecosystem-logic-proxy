@@ -32,10 +32,9 @@ const entryShape = z.object({ enabled: z.boolean().default(true) }).loose();
  * A kind extends this and says where its entries are (`configKey`, `entries`), what an entry must look like (`formSchema`), what of a form is
  * stored (`contentOf`) and when a stored template differs from what the entry says (`differs`).
  */
-export abstract class TemplateDefaultsService<
-    Doc extends TemplateRecord,
-    Form extends TemplateForm
-> implements OnApplicationBootstrap, OnApplicationShutdown {
+export abstract class TemplateDefaultsService<Doc extends TemplateRecord, Form extends TemplateForm>
+    implements OnApplicationBootstrap, OnApplicationShutdown
+{
     private stopped = false;
     private cancelWait: (() => void) | undefined;
 
@@ -51,11 +50,11 @@ export abstract class TemplateDefaultsService<
     ) {}
 
     /** The `defaults` of the configuration for this kind. */
-    protected abstract entries(): Record<string, unknown>
+    protected abstract entries(): Record<string, unknown>;
     /** What of a form is stored besides the name and the description (the content and the fields derived from it). */
-    protected abstract contentOf(form: Form): Partial<Doc>
+    protected abstract contentOf(form: Form): Partial<Doc>;
     /** Whether what is stored has to be updated to match `content` (name, description and the content of the kind). */
-    protected abstract differs(current: Doc, content: Partial<Doc>): boolean
+    protected abstract differs(current: Doc, content: Partial<Doc>): boolean;
 
     async onApplicationBootstrap(): Promise<void> {
         const entries = this.entries();

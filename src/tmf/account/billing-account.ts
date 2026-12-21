@@ -66,7 +66,9 @@ export const sellerView = (account: Record<string, unknown>): Record<string, unk
     const view = pick(account, ['id', 'href', 'name']);
     const contacts = Array.isArray(account['contact']) ? (account['contact'] as unknown[]) : [];
     view['contact'] = contacts.filter(isRecord).map((contact) => ({
-        contactMedium: (Array.isArray(contact['contactMedium']) ? (contact['contactMedium'] as unknown[]) : []).flatMap(contactMediumView)
+        contactMedium: (Array.isArray(contact['contactMedium']) ? (contact['contactMedium'] as unknown[]) : []).flatMap(
+            contactMediumView
+        )
     }));
     return view;
 };

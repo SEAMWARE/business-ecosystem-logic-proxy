@@ -28,7 +28,12 @@ export class VcLoginController {
     /** The user comes back to the proxy with the code, or the verifier tells the proxy the code of the user who is elsewhere. */
     @Public()
     @Get('auth/vc/callback')
-    async callback(@Query('state') state: unknown, @Query('code') code: unknown, @Req() req: Request, @Res() res: Response): Promise<void> {
+    async callback(
+        @Query('state') state: unknown,
+        @Query('code') code: unknown,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         if (this.login.redirects) {
             try {
                 const profile = await this.login.finishRedirection(state, code);
@@ -70,7 +75,9 @@ export class VcLoginController {
     // A new session for the user who has logged in, so that nobody who knew the previous one gets in with it
     private async newSession(req: Request): Promise<void> {
         const { accessToken } = req.session;
-        await new Promise<void>((resolve, reject) => req.session.regenerate((error: unknown) => (error ? reject(error as Error) : resolve())));
+        await new Promise<void>((resolve, reject) =>
+            req.session.regenerate((error: unknown) => (error ? reject(error as Error) : resolve()))
+        );
         if (accessToken !== undefined) {
             req.session.accessToken = accessToken;
         }

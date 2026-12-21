@@ -27,7 +27,8 @@ class FakeStore extends StatsStore {
     }
 }
 
-const build = (store: FakeStore, read: StatsReader['read']): StatsService => new StatsService(store, { read } as StatsReader, CONFIG, LOGGER);
+const build = (store: FakeStore, read: StatsReader['read']): StatsService =>
+    new StatsService(store, { read } as StatsReader, CONFIG, LOGGER);
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('StatsService', () => {
@@ -51,7 +52,11 @@ describe('StatsService', () => {
     });
 
     it('answers what is kept, old as it is, and reads again in the background', async () => {
-        const store = new FakeStore({ services: ['Old'], organizations: [], computedAt: new Date(Date.now() - DAY - 1) });
+        const store = new FakeStore({
+            services: ['Old'],
+            organizations: [],
+            computedAt: new Date(Date.now() - DAY - 1)
+        });
         const service = build(store, () => Promise.resolve(FRESH));
 
         expect(await service.current()).toEqual({ services: ['Old'], organizations: [] });
@@ -110,7 +115,12 @@ describe('StatsService', () => {
     });
 
     it('stops a read in flight at the shutdown, waits for it, and starts no other', async () => {
-        const read = vi.fn((signal: AbortSignal) => new Promise<Figures>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))));
+        const read = vi.fn(
+            (signal: AbortSignal) =>
+                new Promise<Figures>((_resolve, reject) =>
+                    signal.addEventListener('abort', () => reject(new Error('aborted')))
+                )
+        );
         const store = new FakeStore();
         const service = build(store, read);
 

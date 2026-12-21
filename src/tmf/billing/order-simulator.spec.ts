@@ -16,7 +16,11 @@ const engine = new FakeUpstream();
 class Root {}
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
-const PREFERRED = { id: 'acc-1', relatedParty: [{ id: 'p-ana' }], contact: [{ contactMedium: [{ mediumType: 'PostalAddress', preferred: true }] }] };
+const PREFERRED = {
+    id: 'acc-1',
+    relatedParty: [{ id: 'p-ana' }],
+    contact: [{ contactMedium: [{ mediumType: 'PostalAddress', preferred: true }] }]
+};
 
 let app: NestExpressApplication;
 let url: string;
@@ -25,7 +29,8 @@ let answers: Record<string, { status: number; body: unknown }>;
 
 const order = (extra: Record<string, unknown> = {}, items: string[] = ['o-1']) =>
     JSON.stringify({ productOrder: { productOrderItem: items.map((id) => ({ productOffering: { id } })), ...extra } });
-const price = (body: string, headers: Record<string, string> = LOGGED_IN) => fetch(`${url}/billing/order`, { method: 'POST', headers: { ...headers, ...JSON_HEADERS }, body });
+const price = (body: string, headers: Record<string, string> = LOGGED_IN) =>
+    fetch(`${url}/billing/order`, { method: 'POST', headers: { ...headers, ...JSON_HEADERS }, body });
 const sent = (): Record<string, unknown> => JSON.parse(engine.seen?.body ?? '{}') as Record<string, unknown>;
 
 beforeAll(async () => {
@@ -57,8 +62,24 @@ beforeEach(() => {
     answers = {
         '/productOffering/o-1': { status: 200, body: { id: 'o-1', productSpecification: { id: 's-1' } } },
         '/productOffering/o-2': { status: 200, body: { id: 'o-2', productSpecification: { id: 's-2' } } },
-        '/productSpecification/s-1': { status: 200, body: { relatedParty: [{ id: 'p-shop', role: 'Seller' }, { id: 'p-owner', role: 'Owner' }] } },
-        '/productSpecification/s-2': { status: 200, body: { relatedParty: [{ id: 'p-shop', role: 'seller' }, { id: 'p-other', role: 'Seller' }] } },
+        '/productSpecification/s-1': {
+            status: 200,
+            body: {
+                relatedParty: [
+                    { id: 'p-shop', role: 'Seller' },
+                    { id: 'p-owner', role: 'Owner' }
+                ]
+            }
+        },
+        '/productSpecification/s-2': {
+            status: 200,
+            body: {
+                relatedParty: [
+                    { id: 'p-shop', role: 'seller' },
+                    { id: 'p-other', role: 'Seller' }
+                ]
+            }
+        },
         '/billingAccount/acc-1': { status: 200, body: PREFERRED },
         '/billingAccount/acc-other': { status: 200, body: { id: 'acc-other', relatedParty: [{ id: 'p-victim' }] } },
         '/billingAccount?relatedParty.id=p-ana': { status: 200, body: [{ id: 'acc-0', contact: [] }, PREFERRED] }
@@ -96,7 +117,10 @@ describe('POST /billing/order', () => {
 
     it('uses the account of the caller that the order names, and sends it resolved', async () => {
         await price(order({ billingAccount: { id: 'acc-1' } }));
-        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({ id: 'acc-1', resolved: PREFERRED });
+        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({
+            id: 'acc-1',
+            resolved: PREFERRED
+        });
     });
 
     it('refuses an account of somebody else, also when the caller acts for an organisation', async () => {
@@ -114,10 +138,14 @@ describe('POST /billing/order', () => {
 
     it('takes the preferred account of the caller when the order names none, or none when they have no postal address', async () => {
         await price(order());
-        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({ resolved: PREFERRED });
+        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({
+            resolved: PREFERRED
+        });
         answers['/billingAccount?relatedParty.id=p-ana'] = { status: 200, body: [] };
         await price(order());
-        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({ resolved: null });
+        expect((sent() as { productOrder: { billingAccount: unknown } }).productOrder.billingAccount).toEqual({
+            resolved: null
+        });
     });
 
     it('refuses the order when an offering, or the specification of one, cannot be read', async () => {
@@ -132,7 +160,10 @@ describe('POST /billing/order', () => {
         ['has no productOrder', '{}'],
         ['has no items', JSON.stringify({ productOrder: { productOrderItem: [] } })],
         ['has an item without offering', JSON.stringify({ productOrder: { productOrderItem: [{}] } })],
-        ['has an offering id that is not an id', JSON.stringify({ productOrder: { productOrderItem: [{ productOffering: { id: '../x?y' } }] } })],
+        [
+            'has an offering id that is not an id',
+            JSON.stringify({ productOrder: { productOrderItem: [{ productOffering: { id: '../x?y' } }] } })
+        ],
         ['has a billing account id that is not an id', order({ billingAccount: { id: 'a/b' } })]
     ])('refuses an order that %s', async (_name, body) => {
         expect((await price(body)).status).toBe(400);
@@ -158,7 +189,11 @@ describe('POST /billing/order', () => {
     });
 
     it('leaves orderRaw closed', async () => {
-        const res = await fetch(`${url}/billing/orderRaw`, { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS }, body: '{}' });
+        const res = await fetch(`${url}/billing/orderRaw`, {
+            method: 'POST',
+            headers: { ...LOGGED_IN, ...JSON_HEADERS },
+            body: '{}'
+        });
         expect(res.status).toBe(404);
         expect(engine.seen).toBeUndefined();
     });

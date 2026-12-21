@@ -16,7 +16,23 @@ export const createSelfSignedCertificate = (): SelfSignedCertificate => {
     const certFile = join(dir, 'cert.pem');
     execFileSync(
         'openssl',
-        ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyFile, '-out', certFile, '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'],
+        [
+            'req',
+            '-x509',
+            '-newkey',
+            'rsa:2048',
+            '-nodes',
+            '-keyout',
+            keyFile,
+            '-out',
+            certFile,
+            '-days',
+            '1',
+            '-subj',
+            '/CN=localhost',
+            '-addext',
+            'subjectAltName=DNS:localhost,IP:127.0.0.1'
+        ],
         { stdio: 'ignore' }
     );
     return { keyFile, certFile, cert: readFileSync(certFile) };

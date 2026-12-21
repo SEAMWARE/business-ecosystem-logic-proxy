@@ -17,7 +17,10 @@ export class AnalyticsController {
 
     @Post('guest-token')
     @HttpCode(200)
-    async guestToken(@Body(JsonObjectBodyPipe) body: string, @Req() req: Request): Promise<{ dashboardId: string; token: string }> {
+    async guestToken(
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request
+    ): Promise<{ dashboardId: string; token: string }> {
         const form = guestTokenForm.safeParse(JSON.parse(body));
         if (!form.success) {
             throw new DomainError('A dashboardId is required', 400);

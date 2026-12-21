@@ -92,7 +92,7 @@ describe('I4TrustProvider', () => {
 
         /** An identity provider that answers where to log in and gives an ID token for the code. */
         const idp = (idToken = jwt({ sub: 'EU.EORI.1', preferred_username: 'ana' })) => {
-            const calls: { url: string, headers: Headers, body: URLSearchParams }[] = [];
+            const calls: { url: string; headers: Headers; body: URLSearchParams }[] = [];
             const fetcher = (async (url: string, init: RequestInit) => {
                 calls.push({ url, headers: new Headers(init.headers), body: new URLSearchParams(bodyOf(init)) });
                 return url.endsWith('/authorize')
@@ -122,7 +122,7 @@ describe('I4TrustProvider', () => {
                 state: checks.state,
                 nonce: checks.nonce
             });
-            const header = jsonwebtoken.decode(request, { complete: true })?.header as { alg: string, x5c: string[] };
+            const header = jsonwebtoken.decode(request, { complete: true })?.header as { alg: string; x5c: string[] };
             expect(header.alg).toBe('RS256');
             expect(header.x5c).toHaveLength(1);
             expect(header.x5c[0]).not.toMatch(/\s|BEGIN/);

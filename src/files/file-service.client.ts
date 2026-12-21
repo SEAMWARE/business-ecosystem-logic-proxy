@@ -45,14 +45,17 @@ const causeOf = (error: unknown): DomainError | undefined => {
 const CLIENT_STATUSES = [400, 404, 409, 413, 415, 416, 422];
 
 const quote = (value: string): string => value.replace(/["\\\r\n]/g, '_');
-const encodeExtendedValue = (value: string): string => encodeURIComponent(value).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+const encodeExtendedValue = (value: string): string =>
+    encodeURIComponent(value).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
 /** The multipart body of an upload, as a stream: the fields first and then the file, which is not read until it is sent. */
 const multipartBody = (boundary: string, fields: Record<string, string>, file: FileToUpload): Readable =>
     Readable.from(
         (async function* () {
             for (const [name, value] of Object.entries(fields)) {
-                yield Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${quote(name)}"\r\n\r\n${value}\r\n`);
+                yield Buffer.from(
+                    `--${boundary}\r\nContent-Disposition: form-data; name="${quote(name)}"\r\n\r\n${value}\r\n`
+                );
             }
             const asciiName = quote(file.filename).replace(/[^\x20-\x7e]/g, '_');
             yield Buffer.from(
@@ -122,7 +125,10 @@ export class FileServiceClient {
     /** The bytes of the file as the file service sends them, for the client to be given as they come. */
     async content(fileId: string, headers: Record<string, string>): Promise<FileContent> {
         // Not compressed, so that the length and the ranges the client is told are the ones of the bytes it gets
-        const response = await this.request('GET', `${this.pathOf(fileId)}/content`, { ...headers, 'accept-encoding': 'identity' });
+        const response = await this.request('GET', `${this.pathOf(fileId)}/content`, {
+            ...headers,
+            'accept-encoding': 'identity'
+        });
         return {
             status: response.status,
             headers: response.headers,
@@ -134,7 +140,12 @@ export class FileServiceClient {
         return `/api/files/${encodeURIComponent(fileId)}`;
     }
 
-    private async sendFile(method: string, path: string, fields: Record<string, string>, file: FileToUpload): Promise<StoredFile> {
+    private async sendFile(
+        method: string,
+        path: string,
+        fields: Record<string, string>,
+        file: FileToUpload
+    ): Promise<StoredFile> {
         const boundary = `----bae-${randomBytes(12).toString('hex')}`;
         const response = await this.request(
             method,
@@ -155,13 +166,22 @@ export class FileServiceClient {
         return (await response.json()) as StoredFile;
     }
 
-    private async request(method: string, path: string, headers: Record<string, string>, body?: BodyInit): Promise<Response> {
+    private async request(
+        method: string,
+        path: string,
+        headers: Record<string, string>,
+        body?: BodyInit
+    ): Promise<Response> {
         const { url, token, timeoutMs } = this.config.fileService;
         let response: Response;
         try {
             response = await outboundFetch('file-service', `${url.replace(/\/+$/, '')}${path}`, {
                 method,
-                headers: { accept: 'application/json', ...headers, ...(token === undefined || token === '' ? {} : { authorization: `Bearer ${token}` }) },
+                headers: {
+                    accept: 'application/json',
+                    ...headers,
+                    ...(token === undefined || token === '' ? {} : { authorization: `Bearer ${token}` })
+                },
                 signal: AbortSignal.timeout(timeoutMs),
                 ...(body === undefined ? {} : { body, duplex: 'half' })
             } as RequestInit);
@@ -182,7 +202,10 @@ export class FileServiceClient {
         if (CLIENT_STATUSES.includes(response.status)) {
             throw new DomainError(message ?? `The file service answered ${response.status}`, response.status);
         }
-        this.logger.error({ method, path, statusCode: response.status, ...(message === undefined ? {} : { upstreamError: message }) }, 'The file service failed');
+        this.logger.error(
+            { method, path, statusCode: response.status, ...(message === undefined ? {} : { upstreamError: message }) },
+            'The file service failed'
+        );
         throw new BadGatewayError(`The file service answered ${response.status}`);
     }
 

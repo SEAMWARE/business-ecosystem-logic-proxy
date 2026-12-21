@@ -27,7 +27,12 @@ export class OfferingParties {
         if (sent === undefined || sent === null) {
             return;
         }
-        if (!Array.isArray(sent) || sent.some((party) => !isRecord(party) || typeof party['role'] !== 'string' || typeof party['id'] !== 'string')) {
+        if (
+            !Array.isArray(sent) ||
+            sent.some(
+                (party) => !isRecord(party) || typeof party['role'] !== 'string' || typeof party['id'] !== 'string'
+            )
+        ) {
             throw new DomainError('Invalid related party', 400);
         }
     }
@@ -43,7 +48,13 @@ export class OfferingParties {
                 const buyer = partiesInRole(parties, roles.customer)[0];
                 if (buyer !== undefined) {
                     const id = buyer['id'] as string;
-                    result.push(await this.parties.of(req, user, { id, href: typeof buyer['href'] === 'string' ? buyer['href'] : id, role: buyer['role'] as string }));
+                    result.push(
+                        await this.parties.of(req, user, {
+                            id,
+                            href: typeof buyer['href'] === 'string' ? buyer['href'] : id,
+                            role: buyer['role'] as string
+                        })
+                    );
                 }
                 const buyerOperator = this.operator.buyer();
                 if (buyerOperator !== undefined) {

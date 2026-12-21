@@ -36,7 +36,7 @@ const get = (path: string, cookie?: string): Promise<Response> =>
     fetch(`${url}${path}`, { redirect: 'manual', headers: cookie === undefined ? {} : { cookie } });
 
 /** Starts a login and goes through the provider: what the browser would do, up to the callback. */
-const logIn = async (): Promise<{ cookie: string, callback: Response }> => {
+const logIn = async (): Promise<{ cookie: string; callback: Response }> => {
     const started = await get('/login');
     const authorize = new URL(started.headers.get('location') as string);
     nonceOfLogin = authorize.searchParams.get('nonce') as string;

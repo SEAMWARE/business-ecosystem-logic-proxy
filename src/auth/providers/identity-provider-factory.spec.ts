@@ -155,11 +155,25 @@ describe('createIdentityProvider', () => {
         const tokenCrt = join(dir, 'crt.pem');
         writeFileSync(tokenKey, TEST_KEY);
         writeFileSync(tokenCrt, TEST_CERTIFICATE);
-        const base = { provider: 'i4trust', oidcEnabled: true, tokenAuthMethod: 'client_secret_basic', ...complete } as const;
+        const base = {
+            provider: 'i4trust',
+            oidcEnabled: true,
+            tokenAuthMethod: 'client_secret_basic',
+            ...complete
+        } as const;
 
-        expect(createIdentityProvider({ ...base, idpId: 'EU.EORI.IDP', tokenKey, tokenCrt }, dependencies)).toBeInstanceOf(I4TrustProvider);
-        expect(() => createIdentityProvider(base, dependencies)).toThrow('auth.idp.idpId, auth.idp.tokenKey, auth.idp.tokenCrt required');
-        expect(() => createIdentityProvider({ ...base, idpId: 'EU.EORI.IDP', tokenKey: join(dir, 'none.pem'), tokenCrt }, dependencies)).toThrow('ENOENT');
+        expect(
+            createIdentityProvider({ ...base, idpId: 'EU.EORI.IDP', tokenKey, tokenCrt }, dependencies)
+        ).toBeInstanceOf(I4TrustProvider);
+        expect(() => createIdentityProvider(base, dependencies)).toThrow(
+            'auth.idp.idpId, auth.idp.tokenKey, auth.idp.tokenCrt required'
+        );
+        expect(() =>
+            createIdentityProvider(
+                { ...base, idpId: 'EU.EORI.IDP', tokenKey: join(dir, 'none.pem'), tokenCrt },
+                dependencies
+            )
+        ).toThrow('ENOENT');
     });
 
     it('asks for the scopes of v11 unless the configuration says others', () => {

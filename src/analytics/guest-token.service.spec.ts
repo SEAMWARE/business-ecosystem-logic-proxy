@@ -54,7 +54,9 @@ describe('GuestTokens: which dashboards', () => {
         expect(await ids('Seller')).toEqual(['dash-all', 'dash-seller']);
         expect(await ids('orgAdmin')).toEqual(['dash-all', 'dash-org', 'dash-usage']);
         expect(await ids('ADMIN')).toEqual(['dash-all', 'dash-usage']);
-        expect(await tokens.dashboardsFor(user(['Buyer']))).toEqual([{ dashboardId: 'dash-all', label: 'Spend Analysis' }]);
+        expect(await tokens.dashboardsFor(user(['Buyer']))).toEqual([
+            { dashboardId: 'dash-all', label: 'Spend Analysis' }
+        ]);
     });
 
     it('gives the token of any dashboard the user can see', async () => {
@@ -106,9 +108,7 @@ describe('GuestTokens: what is asked of Superset', () => {
     });
 
     it('does not ask Superset for a user who has no access token', async () => {
-        await expect(tokens.create(user(['Buyer'], undefined), 'dash-all')).rejects.toBeInstanceOf(
-            ForbiddenError
-        );
+        await expect(tokens.create(user(['Buyer'], undefined), 'dash-all')).rejects.toBeInstanceOf(ForbiddenError);
         expect(superset.seen).toBeUndefined();
     });
 });
@@ -118,9 +118,7 @@ describe('GuestTokens: when Superset fails', () => {
         superset.answer((res) =>
             superset.json(res, 500, JSON.stringify({ message: 'internal detail with token tok-ana' }))
         );
-        const failure = await tokens
-            .create(user(['Buyer']), 'dash-all')
-            .catch((error: unknown) => error as Error);
+        const failure = await tokens.create(user(['Buyer']), 'dash-all').catch((error: unknown) => error as Error);
         expect(failure).toBeInstanceOf(BadGatewayError);
         expect((failure as Error).message).not.toContain('internal detail');
     });
@@ -147,9 +145,7 @@ describe('GuestTokens: when Superset fails', () => {
             configFor(100)
         );
         superset.answer(() => undefined);
-        const failure = await quick
-            .create(user(['Buyer']), 'dash-all')
-            .catch((error: unknown) => error as DomainError);
+        const failure = await quick.create(user(['Buyer']), 'dash-all').catch((error: unknown) => error as DomainError);
         expect(failure).toMatchObject({ status: 504 });
     });
 });

@@ -4,14 +4,14 @@ import jwt from 'jsonwebtoken';
 // A provider that speaks OpenID Connect, for the tests of the logins
 export const ISSUER = 'https://idp.example.org/realms/bae';
 export const REDIRECT = 'https://bae.example.org/auth/keycloak/callback';
-const { publicKey, privateKey }: { publicKey: KeyObject, privateKey: KeyObject } = generateKeyPairSync('rsa', {
+const { publicKey, privateKey }: { publicKey: KeyObject; privateKey: KeyObject } = generateKeyPairSync('rsa', {
     modulusLength: 2048
 });
 
 /** A provider with its discovery document, its keys and a token endpoint that answers what the test sets. */
 export const fakeIdp = () => {
     const state = {
-        tokenRequests: [] as { headers: Headers, body: URLSearchParams }[],
+        tokenRequests: [] as { headers: Headers; body: URLSearchParams }[],
         tokenStatus: 200,
         idTokenClaims: {} as Record<string, unknown>
     };

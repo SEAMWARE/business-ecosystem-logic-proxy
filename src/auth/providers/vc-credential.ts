@@ -6,7 +6,7 @@ type Json = Record<string, unknown>;
 
 /** The names of the roles of the platform that a credential is translated to, and the identifiers that make a user an administrator. */
 export interface CredentialPolicy {
-    roles: { admin: string, customer: string, seller: string, orgAdmin: string, certifier: string };
+    roles: { admin: string; customer: string; seller: string; orgAdmin: string; certifier: string };
     /** Issuers, or organisation identifiers, whose users are administrators of the platform. */
     operators: string[];
     /** Whether the roles of the organisation of a credential of the FIWARE issuer are the ones that it gives; off, they are all of them, as in v11. */
@@ -59,7 +59,7 @@ const hasPower = (action: unknown, name: string): boolean =>
     );
 
 /** What a power of a mandate says it is for: its function and its action, in any of the three spellings that the issuers use. */
-const powerOf = (power: unknown): { func: string, action: unknown } => {
+const powerOf = (power: unknown): { func: string; action: unknown } => {
     if (!isRecord(power)) {
         return { func: '', action: undefined };
     }
@@ -133,9 +133,7 @@ const defaultSubject = (subject: Json, issuer: string, policy: CredentialPolicy)
     let organizationRoles: string[];
     if (policy.rolesFromCredential) {
         named = [...new Set(groups.filter((group) => isRecord(group) && group['target'] === issuer).flatMap(namesOf))];
-        const ofOrganization = [seller, orgAdmin].filter((platform) =>
-            named.some((name) => sameRole(name, platform))
-        );
+        const ofOrganization = [seller, orgAdmin].filter((platform) => named.some((name) => sameRole(name, platform)));
         organizationRoles = [customer, ...ofOrganization];
     } else {
         named = namesOf(groups[0]);

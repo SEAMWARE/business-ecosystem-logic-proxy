@@ -18,7 +18,7 @@ export interface I4TrustOptions {
     /** The id the identity provider is registered under: the organisation of its users is named after it. */
     id: string;
     /** Names of the roles of the platform. */
-    roles: { seller: string, customer: string, orgAdmin: string };
+    roles: { seller: string; customer: string; orgAdmin: string };
     /** The keys of the identity provider. Without them a token that somebody presents is not accepted. */
     verifier?: JwksVerifier;
     login: I4TrustLoginOptions;

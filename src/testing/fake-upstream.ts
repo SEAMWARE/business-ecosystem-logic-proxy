@@ -45,6 +45,8 @@ export class FakeUpstream {
 
     async stop(): Promise<void> {
         this.server?.closeAllConnections();
-        await new Promise<void>((resolve) => (this.server === undefined ? resolve() : this.server.close(() => resolve())));
+        await new Promise<void>((resolve) =>
+            this.server === undefined ? resolve() : this.server.close(() => resolve())
+        );
     }
 }

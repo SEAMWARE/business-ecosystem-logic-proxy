@@ -60,7 +60,10 @@ export class AdminConfigService {
         }
         // The address of the engine is a setting of the deployment: it can be sent back as it is, and not changed
         if (withoutTrailingSlash(sent['searchUrl'] as string) !== withoutTrailingSlash(this.engine())) {
-            throw new DomainError('The address of the search engine is set by the configuration of the proxy (upstreams.search) and cannot be changed here', 400);
+            throw new DomainError(
+                'The address of the search engine is set by the configuration of the proxy (upstreams.search) and cannot be changed here',
+                400
+            );
         }
         await this.settings.save(sent['useQueryKeyword'] as boolean, this.engine());
         return this.searchConfig();

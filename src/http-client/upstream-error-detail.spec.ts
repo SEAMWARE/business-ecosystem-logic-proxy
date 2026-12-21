@@ -3,7 +3,9 @@ import { upstreamErrorDetail } from './upstream-error-detail';
 
 describe('upstreamErrorDetail', () => {
     it('takes the message of a JSON error body', () => {
-        expect(upstreamErrorDetail('{"code":"X","message":"Offering 7 is not valid","extra":{"secret":1}}')).toBe('Offering 7 is not valid');
+        expect(upstreamErrorDetail('{"code":"X","message":"Offering 7 is not valid","extra":{"secret":1}}')).toBe(
+            'Offering 7 is not valid'
+        );
         expect(upstreamErrorDetail('{"error":"conflict"}')).toBe('conflict');
     });
 

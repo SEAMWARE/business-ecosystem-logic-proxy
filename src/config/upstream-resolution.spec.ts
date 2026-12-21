@@ -8,7 +8,10 @@ const upstreams = (env: NodeJS.ProcessEnv) => loadStaticConfig({ defaultsPath: D
 
 describe('resolveUpstream', () => {
     it('gives every API of a single server its own path under the group host and port', () => {
-        const config = upstreams({ BAE_UPSTREAMS__TMFORUM__HOST: 'tm-forum-api-svc', BAE_UPSTREAMS__TMFORUM__PORT: '8080' });
+        const config = upstreams({
+            BAE_UPSTREAMS__TMFORUM__HOST: 'tm-forum-api-svc',
+            BAE_UPSTREAMS__TMFORUM__PORT: '8080'
+        });
         expect(resolveUpstream(config, 'tmforum.catalog')).toEqual({
             baseUrl: 'http://tm-forum-api-svc:8080/tmf-api/productCatalogManagement/v4',
             timeoutMs: 30000
@@ -43,7 +46,10 @@ describe('resolveUpstream', () => {
     });
 
     it('gives the charging backend its usual port when none is set', () => {
-        const config = upstreams({ BAE_UPSTREAMS__CHARGING__HOST: 'charging', BAE_UPSTREAMS__CHARGING__SCHEME: 'https' });
+        const config = upstreams({
+            BAE_UPSTREAMS__CHARGING__HOST: 'charging',
+            BAE_UPSTREAMS__CHARGING__SCHEME: 'https'
+        });
         expect(resolveUpstream(config, 'charging').baseUrl).toBe('https://charging:8006');
     });
 

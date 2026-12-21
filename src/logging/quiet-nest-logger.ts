@@ -35,7 +35,8 @@ export class QuietNestLogger implements LoggerService {
 
     private write(level: Level, message: unknown, params: unknown[]): void {
         const context = params.at(-1);
-        const target: Level = level === 'log' && typeof context === 'string' && FRAMEWORK_CONTEXTS.has(context) ? 'debug' : level;
+        const target: Level =
+            level === 'log' && typeof context === 'string' && FRAMEWORK_CONTEXTS.has(context) ? 'debug' : level;
         (this.inner[target] as (message: unknown, ...params: unknown[]) => void)?.call(this.inner, message, ...params);
     }
 }

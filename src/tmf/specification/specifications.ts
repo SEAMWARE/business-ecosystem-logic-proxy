@@ -31,22 +31,22 @@ export interface SpecificationApi {
     privateReads?: boolean;
     /** What still uses a specification, which has to be retired before it; nothing when it can be retired at once. */
     dependents?: {
-        upstream: UpstreamName,
-        path: string,
+        upstream: UpstreamName;
+        path: string;
         /** The field that names the specification in what uses it. */
-        field: string,
+        field: string;
         /** What they are called, such as `product specs`. */
-        noun: string
+        noun: string;
     };
     messages: {
-        list: string,
-        read: string,
-        create: string,
+        list: string;
+        read: string;
+        create: string;
         /** The refusal when the caller is a seller and the body names somebody else as the owner; `create` by default. */
-        notOwner?: string,
-        update: string,
-        missing: string,
-        retireInUse: (inUse: Record<string, unknown>[]) => string
+        notOwner?: string;
+        update: string;
+        missing: string;
+        retireInUse: (inUse: Record<string, unknown>[]) => string;
     };
 }
 
@@ -128,7 +128,7 @@ export class Specifications {
     protected prepareUpdate(
         _current: Record<string, unknown>,
         changes: Record<string, unknown>
-    ): { changes: Record<string, unknown>, after?: (req: Request) => Promise<void> } {
+    ): { changes: Record<string, unknown>; after?: (req: Request) => Promise<void> } {
         return { changes };
     }
 

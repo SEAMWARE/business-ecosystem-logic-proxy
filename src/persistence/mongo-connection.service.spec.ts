@@ -35,7 +35,12 @@ const buildModule = async (mongod: ManagedMongod): Promise<TestingModule> => {
     class ConfigStub {}
 
     const module = await Test.createTestingModule({
-        imports: [ConfigStub, LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }), MongoPersistenceModule, ConfigStoreModule]
+        imports: [
+            ConfigStub,
+            LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+            MongoPersistenceModule,
+            ConfigStoreModule
+        ]
     }).compile();
     await module.init();
     return module;
@@ -49,7 +54,11 @@ describe('MongoConnectionService', () => {
         }
     });
 
-    const setup = async (): Promise<{ mongod: ManagedMongod; module: TestingModule; service: MongoConnectionService }> => {
+    const setup = async (): Promise<{
+        mongod: ManagedMongod;
+        module: TestingModule;
+        service: MongoConnectionService;
+    }> => {
         const mongod = await ManagedMongod.create();
         cleanup.push(() => mongod.destroy());
         const module = await buildModule(mongod);
@@ -74,11 +83,23 @@ describe('MongoConnectionService', () => {
     it('makes the indexes of the models once it is connected', async () => {
         const { mongod, module, service } = await setup();
         const connection = module.get<Connection>(getConnectionToken());
-        connection.model('IndexProbe', new Schema({ key: { type: String } }, { collection: 'index_probe' }).index({ key: 1 }, { unique: true }));
+        connection.model(
+            'IndexProbe',
+            new Schema({ key: { type: String } }, { collection: 'index_probe' }).index({ key: 1 }, { unique: true })
+        );
 
         await mongod.start();
         await waitFor(() => service.isUp(), 20_000);
-        await waitFor(async () => (await connection.collection('index_probe').indexes().catch(() => [])).some((index) => index.unique === true), 10_000);
+        await waitFor(
+            async () =>
+                (
+                    await connection
+                        .collection('index_probe')
+                        .indexes()
+                        .catch(() => [])
+                ).some((index) => index.unique === true),
+            10_000
+        );
     }, 40_000);
 
     it('notices an outage while running and recovers when Mongo comes back', async () => {
@@ -117,9 +138,11 @@ describe('MongoConnectionService', () => {
 describe('mongoTarget', () => {
     it('keeps the address and the database, and drops the credentials and the options', () => {
         expect(mongoTarget('mongodb://localhost:27017/belp')).toBe('mongodb://localhost:27017/belp');
-        expect(mongoTarget('mongodb://ana:s3cret@db1:27017,db2:27017/belp?replicaSet=rs&tlsCertificateKeyFilePassword=x')).toBe(
-            'mongodb://db1:27017,db2:27017/belp'
+        expect(
+            mongoTarget('mongodb://ana:s3cret@db1:27017,db2:27017/belp?replicaSet=rs&tlsCertificateKeyFilePassword=x')
+        ).toBe('mongodb://db1:27017,db2:27017/belp');
+        expect(mongoTarget('mongodb+srv://ana:p%40ss@cluster.example.org/belp')).toBe(
+            'mongodb+srv://cluster.example.org/belp'
         );
-        expect(mongoTarget('mongodb+srv://ana:p%40ss@cluster.example.org/belp')).toBe('mongodb+srv://cluster.example.org/belp');
     });
 });

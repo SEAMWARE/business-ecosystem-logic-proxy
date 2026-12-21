@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 
 // A verifier of credentials and the key of the proxy, for the tests of the login with a wallet
 
-const pair = (): { publicKey: KeyObject, privateKey: KeyObject } => generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const pair = (): { publicKey: KeyObject; privateKey: KeyObject } => generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
 /** The keys with which the verifier signs its tokens, and the document that publishes them. */
 export const verifierKeys = pair();
@@ -20,7 +20,7 @@ export const proxyKeyHex = (): string =>
 /** A token that the verifier signs, with the credential in the payload. */
 export const verifierToken = (
     payload: Record<string, unknown>,
-    options: { kid?: string | undefined, expiresInSeconds?: number } = {}
+    options: { kid?: string | undefined; expiresInSeconds?: number } = {}
 ): string => {
     const now = Math.floor(Date.now() / 1000);
     return jwt.sign({ iat: now, exp: now + (options.expiresInSeconds ?? 300), ...payload }, verifierKeys.privateKey, {

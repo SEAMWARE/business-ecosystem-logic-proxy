@@ -62,7 +62,11 @@ export class ProviderDirectory {
     // ---- With a search engine
 
     private async listFound(req: Request, res: Response, query: URLSearchParams, keyword: string): Promise<void> {
-        const ids = await this.search.organizations(req, { keyword, offset: query.get('offset') ?? undefined, limit: query.get('limit') ?? undefined });
+        const ids = await this.search.organizations(req, {
+            keyword,
+            offset: query.get('offset') ?? undefined,
+            limit: query.get('limit') ?? undefined
+        });
         if (ids.length === 0) {
             this.proxy.reply(res, this.page([], 0));
             return;
@@ -72,21 +76,32 @@ export class ProviderDirectory {
         if (fields !== null) {
             params.set('fields', fields);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.party', path: '/organization', method: 'GET', search: `?${params.toString()}` });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.party',
+            path: '/organization',
+            method: 'GET',
+            search: `?${params.toString()}`
+        });
         const found = parseJson(response.body);
         if (response.status >= 400 || !Array.isArray(found)) {
             this.proxy.reply(res, response);
             return;
         }
         const place = new Map(ids.map((id, index) => [id, index]));
-        const ordered = (found as unknown[]).toSorted((a, b) => (place.get(isRecord(a) ? String(a['id']) : '') ?? 0) - (place.get(isRecord(b) ? String(b['id']) : '') ?? 0));
+        const ordered = (found as unknown[]).toSorted(
+            (a, b) =>
+                (place.get(isRecord(a) ? String(a['id']) : '') ?? 0) -
+                (place.get(isRecord(b) ? String(b['id']) : '') ?? 0)
+        );
         this.proxy.reply(res, { ...response, body: JSON.stringify(ordered) });
     }
 
     // ---- Without one
 
     private async listKept(req: Request, res: Response, query: URLSearchParams): Promise<void> {
-        const providers = (await this.providers(req)).toSorted((a, b) => (a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1));
+        const providers = (await this.providers(req)).toSorted((a, b) =>
+            a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1
+        );
         if (query.get('sort')?.startsWith('-') === true) {
             providers.reverse();
         }
@@ -97,19 +112,31 @@ export class ProviderDirectory {
             this.proxy.reply(res, this.page([], providers.length));
             return;
         }
-        const params = new URLSearchParams({ id: shown.map((provider) => provider.id).join(','), limit: String(shown.length) });
+        const params = new URLSearchParams({
+            id: shown.map((provider) => provider.id).join(','),
+            limit: String(shown.length)
+        });
         const fields = query.get('fields');
         if (fields !== null) {
             params.set('fields', fields);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.party', path: '/organization', method: 'GET', search: `?${params.toString()}` });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.party',
+            path: '/organization',
+            method: 'GET',
+            search: `?${params.toString()}`
+        });
         const found = parseJson(response.body);
         if (response.status >= 400 || !Array.isArray(found)) {
             this.proxy.reply(res, response);
             return;
         }
         const place = new Map(shown.map((provider, index) => [provider.id, index]));
-        const ordered = (found as unknown[]).toSorted((a, b) => (place.get(isRecord(a) ? String(a['id']) : '') ?? 0) - (place.get(isRecord(b) ? String(b['id']) : '') ?? 0));
+        const ordered = (found as unknown[]).toSorted(
+            (a, b) =>
+                (place.get(isRecord(a) ? String(a['id']) : '') ?? 0) -
+                (place.get(isRecord(b) ? String(b['id']) : '') ?? 0)
+        );
         this.proxy.reply(res, { ...response, headers: this.headers(providers.length), body: JSON.stringify(ordered) });
     }
 
@@ -147,18 +174,28 @@ export class ProviderDirectory {
         for (let from = 0; from < wanted.length; from += providersPerQuery) {
             const batch = wanted.slice(from, from + providersPerQuery);
             const search = `?id=${batch.map(encodeURIComponent).join(',')}&fields=tradingName&limit=${batch.length}`;
-            const response = await this.proxy.send(req, { upstream: 'tmforum.party', path: '/organization', method: 'GET', search });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.party',
+                path: '/organization',
+                method: 'GET',
+                search
+            });
             const found = parseJson(response.body);
             if (response.status >= 400 || !Array.isArray(found)) {
                 throw new BadGatewayError('The providers could not be read');
             }
             for (const organization of found as unknown[]) {
                 if (isRecord(organization) && typeof organization['id'] === 'string') {
-                    providers.push({ id: organization['id'], name: typeof organization['tradingName'] === 'string' ? organization['tradingName'] : '' });
+                    providers.push({
+                        id: organization['id'],
+                        name: typeof organization['tradingName'] === 'string' ? organization['tradingName'] : ''
+                    });
                 }
             }
         }
-        this.logger.log(`The directory of providers has ${providers.length} of the ${sellers.size} sellers of launched offerings`);
+        this.logger.log(
+            `The directory of providers has ${providers.length} of the ${sellers.size} sellers of launched offerings`
+        );
         return { at: Date.now(), providers };
     }
 
@@ -168,14 +205,28 @@ export class ProviderDirectory {
         const sellers = new Set<string>();
         const { maxPages } = this.config.limits.readAll;
         for (let page = 0; page < maxPages; page += 1) {
-            const params = new URLSearchParams({ lifecycleStatus: 'Launched', fields: 'relatedParty', limit: String(PAGE), offset: String(page * PAGE), 'relatedParty.role*': `^(?!${roles.customer}$).*$` });
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOffering', method: 'GET', search: `?${params.toString()}` });
+            const params = new URLSearchParams({
+                lifecycleStatus: 'Launched',
+                fields: 'relatedParty',
+                limit: String(PAGE),
+                offset: String(page * PAGE),
+                'relatedParty.role*': `^(?!${roles.customer}$).*$`
+            });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: '/productOffering',
+                method: 'GET',
+                search: `?${params.toString()}`
+            });
             const found = parseJson(response.body);
             if (response.status >= 400 || !Array.isArray(found)) {
                 throw new BadGatewayError('The offerings of the providers could not be read');
             }
             for (const offering of found as unknown[]) {
-                for (const id of partyIdsInRole(isRecord(offering) ? offering['relatedParty'] : undefined, roles.seller)) {
+                for (const id of partyIdsInRole(
+                    isRecord(offering) ? offering['relatedParty'] : undefined,
+                    roles.seller
+                )) {
                     if (isResourceId(id)) {
                         sellers.add(id);
                     }

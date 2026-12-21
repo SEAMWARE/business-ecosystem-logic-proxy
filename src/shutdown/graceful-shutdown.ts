@@ -28,7 +28,10 @@ const exitSoon = (code: number): void => {
  * server stops accepting connections and waits for the requests in flight, then the MongoDB connection closes) and exit. If that takes
  * longer than timeoutMs the process exits with code 1.
  */
-export const installGracefulShutdown = (target: ShutdownTarget, hooks: ShutdownHooks = {}): ((signal: string) => Promise<void>) => {
+export const installGracefulShutdown = (
+    target: ShutdownTarget,
+    hooks: ShutdownHooks = {}
+): ((signal: string) => Promise<void>) => {
     const { app, logger, timeoutMs, server } = target;
     const exit = hooks.exit ?? exitSoon;
     let running = false;

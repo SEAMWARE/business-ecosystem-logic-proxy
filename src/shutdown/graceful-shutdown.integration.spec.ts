@@ -24,7 +24,10 @@ class SlowController {
 @Global()
 @Module({
     providers: [
-        { provide: AppConfigService, useValue: { app: { shutdownDelayMs: DELAY_MS }, health: { mongoPingTimeoutMs: 500 } } },
+        {
+            provide: AppConfigService,
+            useValue: { app: { shutdownDelayMs: DELAY_MS }, health: { mongoPingTimeoutMs: 500 } }
+        },
         { provide: MongoConnectionService, useValue: { ping: vi.fn(async () => true) } }
     ],
     exports: [AppConfigService, MongoConnectionService]

@@ -17,9 +17,15 @@ const setup = () => {
         replace: vi.fn().mockResolvedValue({ id: 'x' }),
         remove: vi.fn().mockResolvedValue(undefined)
     };
-    return { templates, controller: new CredentialConfigController(templates as unknown as CredentialConfigService, {
-            auth: { roles: { admin: 'admin' } }
-        } as unknown as AppConfigService) };
+    return {
+        templates,
+        controller: new CredentialConfigController(
+            templates as unknown as CredentialConfigService,
+            {
+                auth: { roles: { admin: 'admin' } }
+            } as unknown as AppConfigService
+        )
+    };
 };
 const as = (id: string): Request => ({ user: { id, roles: [] } }) as unknown as Request;
 const json = (value: unknown): string => JSON.stringify(value);
@@ -54,11 +60,14 @@ describe('CredentialConfigController', () => {
 
         await controller.list(as('org-acme'), {});
 
-        expect(templates.list).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, {
-            limit: 20,
-            offset: 0,
-            sort: { field: 'updatedAt', direction: 'desc' }
-        });
+        expect(templates.list).toHaveBeenCalledWith(
+            { ownerId: 'org-acme', admin: false },
+            {
+                limit: 20,
+                offset: 0,
+                sort: { field: 'updatedAt', direction: 'desc' }
+            }
+        );
     });
 
     it('reads limit, offset, sort (with - to go down) and the kind of credential, and ignores what else comes', async () => {
@@ -72,12 +81,15 @@ describe('CredentialConfigController', () => {
             other: 'x'
         });
 
-        expect(templates.list).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, {
-            limit: 50,
-            offset: 100,
-            sort: { field: 'credentialsType', direction: 'desc' },
-            credentialsType: 'Operator'
-        });
+        expect(templates.list).toHaveBeenCalledWith(
+            { ownerId: 'org-acme', admin: false },
+            {
+                limit: 50,
+                offset: 100,
+                sort: { field: 'credentialsType', direction: 'desc' },
+                credentialsType: 'Operator'
+            }
+        );
     });
 
     it('refuses with a 400 a query that is not valid, and does not ask the service', async () => {
@@ -115,8 +127,15 @@ describe('CredentialConfigController', () => {
         );
         await controller.replace(as('org-acme'), 'abc', json({ name: 'B', description: ' d ', config }));
 
-        expect(templates.create).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, { name: 'Operator', config });
-        expect(templates.replace).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, 'abc', { name: 'B', description: 'd', config });
+        expect(templates.create).toHaveBeenCalledWith(
+            { ownerId: 'org-acme', admin: false },
+            { name: 'Operator', config }
+        );
+        expect(templates.replace).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, 'abc', {
+            name: 'B',
+            description: 'd',
+            config
+        });
     });
 
     it('refuses with a 400 what is not valid, and does not call the service', async () => {

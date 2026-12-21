@@ -5,10 +5,7 @@ import { AuthModule } from '../auth/auth.module';
 import { createApp } from '../bootstrap';
 import { AppConfigModule } from '../config/app-config.module';
 import { LoggingModule } from '../logging/logging.module';
-import {
-    ConfigDocumentRepository,
-    type ConfigDocument
-} from '../persistence/config-store/config-document.repository';
+import { ConfigDocumentRepository, type ConfigDocument } from '../persistence/config-store/config-document.repository';
 import { AS_ADMIN, AS_ORGANISATION, LOGGED_IN, useFakeLogin } from '../testing/fake-login';
 import { FakeUpstream } from '../testing/fake-upstream';
 import { AnalyticsConfigController } from './analytics-config.controller';
@@ -36,19 +33,11 @@ const superset = new FakeUpstream();
 @Module({
     imports: [AppConfigModule, LoggingModule, AuthModule],
     controllers: [AnalyticsController, AnalyticsConfigController],
-    providers: [
-        AnalyticsSettings,
-        GuestTokens,
-        { provide: ConfigDocumentRepository, useValue: documents }
-    ]
+    providers: [AnalyticsSettings, GuestTokens, { provide: ConfigDocumentRepository, useValue: documents }]
 })
 class Root {}
 
-const ENV = [
-    'BAE_ANALYTICS__URL',
-    'BAE_ANALYTICS__DASHBOARDS',
-    'BAE_DOME__ENABLED'
-];
+const ENV = ['BAE_ANALYTICS__URL', 'BAE_ANALYTICS__DASHBOARDS', 'BAE_DOME__ENABLED'];
 const JSON_HEADERS = { 'content-type': 'application/json' };
 let app: NestExpressApplication;
 let url: string;
@@ -106,8 +95,7 @@ beforeEach(() => {
     documents.broken = false;
 });
 
-const get = (headers: Record<string, string>): Promise<Response> =>
-    fetch(`${url}/analytics/dashboards`, { headers });
+const get = (headers: Record<string, string>): Promise<Response> => fetch(`${url}/analytics/dashboards`, { headers });
 
 describe('GET /analytics/dashboards', () => {
     it('lists, in order, the dashboards that the user can see', async () => {

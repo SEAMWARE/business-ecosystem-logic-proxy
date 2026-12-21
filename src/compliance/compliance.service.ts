@@ -43,7 +43,7 @@ export class ComplianceService {
     ) {}
 
     /** Whether the validation of the specification was asked for by the caller, and when. What others asked for is not told. */
-    async status(req: Request, specId: string): Promise<{ specId: string, inProgress: boolean, requestedAt?: Date }> {
+    async status(req: Request, specId: string): Promise<{ specId: string; inProgress: boolean; requestedAt?: Date }> {
         const partyId = callerParty(req, 'You need a party to read the state of a validation');
         const requestedAt = await this.validations.requestedBy(specId, partyId);
         return requestedAt === undefined ? { specId, inProgress: false } : { specId, inProgress: true, requestedAt };

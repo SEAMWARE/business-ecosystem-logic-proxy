@@ -33,7 +33,10 @@ export class UsageSpecifications extends Specifications {
             offers = [];
             const { plansPerQuery } = this.config.limits;
             for (let from = 0; from < plans.length; from += plansPerQuery) {
-                const ids = plans.slice(from, from + plansPerQuery).map(encodeURIComponent).join(',');
+                const ids = plans
+                    .slice(from, from + plansPerQuery)
+                    .map(encodeURIComponent)
+                    .join(',');
                 offers.push(...(await this.all(req, '/productOffering', `productOfferingPrice.id=${ids}`)));
             }
         } catch {
@@ -58,7 +61,10 @@ export class UsageSpecifications extends Specifications {
         // A price is in the plans that bundle it; the ids of a batch are one query, as the TMForum takes several values for one field
         const { plansPerQuery } = this.config.limits;
         for (let from = 0; from < single.length; from += plansPerQuery) {
-            const ids = single.slice(from, from + plansPerQuery).map(encodeURIComponent).join(',');
+            const ids = single
+                .slice(from, from + plansPerQuery)
+                .map(encodeURIComponent)
+                .join(',');
             for (const plan of await this.all(req, '/productOfferingPrice', `bundledPopRelationship.id=${ids}`)) {
                 if (plan['isBundle'] === true) {
                     plans.add(String(plan['id']));
@@ -73,7 +79,12 @@ export class UsageSpecifications extends Specifications {
         const found: Record<string, unknown>[] = [];
         const { pageSize, maxPages } = this.config.limits.readAll;
         for (let page = 0; page < maxPages; page += 1) {
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path, method: 'GET', search: `?${query}&limit=${pageSize}&offset=${page * pageSize}` });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path,
+                method: 'GET',
+                search: `?${query}&limit=${pageSize}&offset=${page * pageSize}`
+            });
             const items = parseJson(response.body);
             if (response.status >= 400 || !Array.isArray(items)) {
                 throw new BadGatewayError(UNREADABLE_OFFERS);

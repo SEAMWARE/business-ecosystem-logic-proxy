@@ -24,13 +24,9 @@ const compliance = new FakeUpstream();
 const SPEC_ID = 'urn:ngsi-ld:product-specification:7a1c0f3e';
 const credential = jwt.sign({ vc: {} }, 'secret');
 const json = { 'content-type': 'application/json' };
-const KEYS = [
-    'BAE_UPSTREAMS__TMFORUM__HOST',
-    'BAE_UPSTREAMS__TMFORUM__PORT',
-    'BAE_COMPLIANCE__SERVER_URL'
-];
+const KEYS = ['BAE_UPSTREAMS__TMFORUM__HOST', 'BAE_UPSTREAMS__TMFORUM__PORT', 'BAE_COMPLIANCE__SERVER_URL'];
 
-let seen: { method?: string, url?: string, body: string }[] = [];
+let seen: { method?: string; url?: string; body: string }[] = [];
 let stored: Record<string, unknown>;
 const apps: NestExpressApplication[] = [];
 

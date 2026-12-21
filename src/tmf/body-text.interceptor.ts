@@ -24,7 +24,9 @@ export class BodyTextInterceptor implements NestInterceptor {
     async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
         const http = context.switchToHttp();
         await new Promise<void>((resolve, reject) => {
-            this.parse(http.getRequest<Request>(), http.getResponse<Response>(), (error?: unknown) => (error === undefined ? resolve() : reject(error)));
+            this.parse(http.getRequest<Request>(), http.getResponse<Response>(), (error?: unknown) =>
+                error === undefined ? resolve() : reject(error)
+            );
         });
         return next.handle();
     }

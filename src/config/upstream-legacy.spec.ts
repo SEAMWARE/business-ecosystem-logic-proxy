@@ -39,7 +39,9 @@ describe('a deployment configured with the legacy endpoint variables', () => {
     it('reaches every TMForum API at the URL the variables describe', () => {
         expect(resolveUpstream(upstreams, 'tmforum.catalog').baseUrl).toBe(`http://${TMF}:8080${PATHS.CATALOG}`);
         expect(resolveUpstream(upstreams, 'tmforum.account').baseUrl).toBe(`http://${TMF}:8080${PATHS.BILLING}`);
-        expect(resolveUpstream(upstreams, 'tmforum.customerBill').baseUrl).toBe(`http://${TMF}:8080${PATHS.CUSTOMER_BILL}`);
+        expect(resolveUpstream(upstreams, 'tmforum.customerBill').baseUrl).toBe(
+            `http://${TMF}:8080${PATHS.CUSTOMER_BILL}`
+        );
         expect(resolveUpstream(upstreams, 'tmforum.software').baseUrl).toBe(`http://${TMF}:8080${PATHS.SOFTWARE}`);
     });
 
@@ -71,7 +73,11 @@ describe('a deployment configured with the legacy endpoint variables', () => {
     it('lets the new variables win over the legacy ones', () => {
         const overridden = loadStaticConfig({
             defaultsPath: DEFAULTS_PATH,
-            env: { ...deployment, BAE_UPSTREAMS__TMFORUM__APIS__CATALOG__HOST: 'other', BAE_UPSTREAMS__TMFORUM__APIS__CATALOG__PORT: '9000' }
+            env: {
+                ...deployment,
+                BAE_UPSTREAMS__TMFORUM__APIS__CATALOG__HOST: 'other',
+                BAE_UPSTREAMS__TMFORUM__APIS__CATALOG__PORT: '9000'
+            }
         }).upstreams;
         expect(resolveUpstream(overridden, 'tmforum.catalog').baseUrl).toBe(`http://other:9000${PATHS.CATALOG}`);
     });

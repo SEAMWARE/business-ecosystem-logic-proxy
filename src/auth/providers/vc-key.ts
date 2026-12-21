@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
  * hexadecimal, which is what the wallets of the platform hand out. It is read when the proxy starts, so that a key that cannot be read
  * stops it and does not fail the first login.
  */
-export const loadVcPrivateKey = (source: { file?: string, hex?: string }): KeyObject => {
+export const loadVcPrivateKey = (source: { file?: string; hex?: string }): KeyObject => {
     if (source.file !== undefined) {
         return createPrivateKey({ key: readFileSync(source.file, 'utf8'), format: 'pem' });
     }

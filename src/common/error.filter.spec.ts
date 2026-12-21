@@ -77,7 +77,7 @@ afterAll(async () => {
     await app.close();
 });
 
-const get = async (path: string): Promise<{ status: number, body: unknown }> => {
+const get = async (path: string): Promise<{ status: number; body: unknown }> => {
     const res = await fetch(`${url}${path}`);
     return { status: res.status, body: await res.json().catch(() => undefined) };
 };

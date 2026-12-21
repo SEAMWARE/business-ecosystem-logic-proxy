@@ -44,13 +44,19 @@ export class StatsService implements OnApplicationShutdown {
             .then(async (figures) => {
                 await this.store.save(figures, new Date());
                 metric.statsRefresh('success');
-                this.logger.info({ services: figures.services.length, organizations: figures.organizations.length }, 'The figures of the landing page were read');
+                this.logger.info(
+                    { services: figures.services.length, organizations: figures.organizations.length },
+                    'The figures of the landing page were read'
+                );
             })
             .catch((err: unknown) => {
                 if (!this.stop.signal.aborted) {
                     metric.statsRefresh('failure');
                     this.retryAt = Date.now() + this.config.stats.retryDelayMs;
-                    this.logger.warn({ err, retryDelayMs: this.config.stats.retryDelayMs }, 'The figures of the landing page could not be read: the ones kept stay');
+                    this.logger.warn(
+                        { err, retryDelayMs: this.config.stats.retryDelayMs },
+                        'The figures of the landing page could not be read: the ones kept stay'
+                    );
                 }
             })
             .finally(() => {
