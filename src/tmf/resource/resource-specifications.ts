@@ -4,13 +4,18 @@ import { AppConfigService } from '../../config/app-config.service';
 import { ChargingAssets } from '../charging-assets';
 import { OwnedResources } from '../owned-resources';
 import { SellerParties } from '../seller-parties';
-import { Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
+import { Specifications, type Reference, type SpecificationApi, type Undo } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
 
 export const RESOURCE_SPECIFICATIONS: SpecificationApi = {
     upstream: 'tmforum.resource',
     collection: 'resourceSpecification',
-    dependents: { upstream: 'tmforum.catalog', path: '/productSpecification', field: 'resourceSpecification.id', noun: 'product specs' },
+    dependents: {
+        upstream: 'tmforum.catalog',
+        path: '/productSpecification',
+        field: 'resourceSpecification.id',
+        noun: 'product specs'
+    },
     noun: 'Resource spec',
     messages: {
         list: 'You are not authorized to list the resource specs',
@@ -38,7 +43,23 @@ export class ResourceSpecifications extends Specifications {
         super(proxy, owned, config, sellers, RESOURCE_SPECIFICATIONS);
     }
 
-    protected override async beforeCreate(req: Request, specification: Record<string, unknown>): Promise<Undo | undefined> {
+    /** A resource that is used by a product or by a service spec is not deleted. */
+    protected override async references(req: Request, id: string): Promise<Reference[]> {
+        return [
+            ...(await super.references(req, id)),
+            {
+                upstream: 'tmforum.service',
+                path: '/serviceSpecification',
+                query: `resourceSpecification.id=${encodeURIComponent(id)}`,
+                noun: 'service specs'
+            }
+        ];
+    }
+
+    protected override async beforeCreate(
+        req: Request,
+        specification: Record<string, unknown>
+    ): Promise<Undo | undefined> {
         await this.charging.validateResource(req, 'create', specification);
         return undefined;
     }

@@ -168,6 +168,9 @@ beforeEach(() => {
             reply = patched;
         } else if (kind !== undefined && id !== undefined && stored[kind]?.[decodeURIComponent(id)] !== undefined) {
             reply = { status: 200, body: JSON.stringify(stored[kind][decodeURIComponent(id)]) };
+            if (request?.method === 'DELETE') {
+                delete stored[kind][decodeURIComponent(id)];
+            }
         }
         upstream.json(res, reply.status, reply.body);
     });
@@ -178,9 +181,19 @@ const listed = (query: URLSearchParams): object[] => {
     const ids = query.get('id')?.split(',');
     const categories = (query.get('category') ?? query.get('category.id'))?.split(',');
     const party = query.get('relatedParty.id');
+    const bundled = query.get('bundledProductOffering.id');
+    const price = query.get('productOfferingPrice.id');
     return Object.values(stored['productOffering'] ?? {}).filter((one) => {
-        const found = one as { id: string, category?: { id: string }[], relatedParty?: { id: string, role: string }[] };
+        const found = one as {
+            id: string,
+            category?: { id: string }[],
+            relatedParty?: { id: string, role: string }[],
+            bundledProductOffering?: { id: string }[],
+            productOfferingPrice?: { id: string }[]
+        };
         return (
+            (bundled === null || (found.bundledProductOffering ?? []).some((one) => one.id === bundled)) &&
+            (price === null || (found.productOfferingPrice ?? []).some((one) => one.id === price)) &&
             (ids === undefined || ids.includes(found.id)) &&
             (categories === undefined || (found.category ?? []).some((category) => categories.includes(category.id))) &&
             (party === null || (found.relatedParty ?? []).some((one) => one.id === party)) &&
@@ -580,7 +593,63 @@ describe('launching with the requirements on', () => {
     });
 });
 
+describe('deleting a draft offering', () => {
+    const SOMEBODY_ELSE = [{ id: 'p-other', role: 'Seller' }];
+    const target = (request: Seen | undefined) => `${request?.method} ${request?.path.split('/').slice(-2).join('/')}`;
+
+    it("takes it away for good, with the prices that are the seller's and that no other offering names", async () => {
+        stored['productOfferingPrice'] = {
+            'pop-1': {
+                id: 'pop-1',
+                relatedParty: [SELLER],
+                bundledPopRelationship: [{ id: 'pop-2' }, { id: 'pop-foreign' }]
+            },
+            'pop-2': { id: 'pop-2', relatedParty: [SELLER] },
+            'pop-foreign': { id: 'pop-foreign', relatedParty: SOMEBODY_ELSE },
+            'pop-other': { id: 'pop-other', relatedParty: SOMEBODY_ELSE },
+            'pop-shared': { id: 'pop-shared', relatedParty: [SELLER] }
+        };
+        stored['productOffering']!['o-1'] = offering({
+            productOfferingPrice: [{ id: 'pop-1' }, { id: 'pop-other' }, { id: 'pop-shared' }]
+        });
+        stored['productOffering']!['o-2'] = offering({
+            id: 'o-2',
+            lifecycleStatus: 'Launched',
+            productOfferingPrice: [{ id: 'pop-shared' }]
+        });
+
+        expect((await send('DELETE', '/catalog/productOffering/o-1', AS_SELLER)).status).toBe(200);
+
+        expect(writes().map(target)).toEqual([
+            'DELETE productOffering/o-1',
+            'DELETE productOfferingPrice/pop-1',
+            'DELETE productOfferingPrice/pop-2'
+        ]);
+        // It was deleted, not retired, and the charging backend was not asked about a change
+        expect(writes().some(isCharging)).toBe(false);
+    });
+
+    it('is refused when it is part of a bundle, and for who does not own it', async () => {
+        stored['productOffering']!['o-bundle'] = offering({
+            id: 'o-bundle',
+            isBundle: true,
+            productSpecification: undefined,
+            bundledProductOffering: [{ id: 'o-1' }]
+        });
+        const refused = await send('DELETE', '/catalog/productOffering/o-1', AS_SELLER);
+        expect(refused.status).toBe(409);
+        expect(((await refused.json()) as { error: string }).error).toContain('included in offering bundles');
+        expect((await send('DELETE', '/catalog/productOffering/o-1', LOGGED_IN)).status).toBe(403);
+        expect(writes()).toEqual([]);
+    });
+});
+
 describe('retiring an offering', () => {
+    beforeEach(() => {
+        // What was launched is not deleted: a draft is `Active`
+        stored['productOffering']!['o-1'] = offering({ lifecycleStatus: 'Launched' });
+    });
+
     it('retires it for its owner and tells the charging backend', async () => {
         expect((await send('DELETE', '/catalog/productOffering/o-1', AS_SELLER)).status).toBe(200);
         const [retired, told] = writes();

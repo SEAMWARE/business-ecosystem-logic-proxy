@@ -64,10 +64,7 @@ export class SoftwareSpecifications extends Specifications {
             return undefined;
         }
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
-        const [owner] = this.sellers.of(
-            seller as Record<string, unknown>,
-            requireUser(req)
-        );
+        const [owner] = this.sellers.of(seller as Record<string, unknown>, requireUser(req));
         const supportPackage = (supportSpecificationId: string): Record<string, unknown> => ({
             name: `Software Support Package for ${String(specification['name'])}`,
             '@type': 'SoftwareSupportPackage',
@@ -144,6 +141,9 @@ export class SoftwareSpecifications extends Specifications {
             }
         };
     }
+
+    // A software specification has its support package to retire with it, so it is retired and not deleted whatever its state
+    protected override readonly discardsDrafts = false;
 
     protected override async beforeRetire(req: Request, current: Record<string, unknown>): Promise<Undo | undefined> {
         const packageId = supportPackageOf(current);

@@ -6,11 +6,17 @@ import { AppConfigService } from '../../config/app-config.service';
 import { paginate, TOKEN_HEADER } from '../filtered-pagination';
 import { AS_JSON, PRIVATE } from '../http-options';
 import { OwnedResources } from '../owned-resources';
-import { isRecord } from '../related-party';
+import { callerParty, isRecord, isRelatedAs } from '../related-party';
 import { pagination, queryParams, sorting } from '../schemas/pagination';
 import { parseRequest } from '../schemas/parse';
 import { SellerParties } from '../seller-parties';
-import { parseJson, PUBLIC_STATUSES, Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
+import {
+    parseJson,
+    PUBLIC_STATUSES,
+    Specifications,
+    type SpecificationApi,
+    type Undo
+} from '../specification/specifications';
 import { validateNameAndDescription } from '../specification/specification-rules';
 import { TmfProxy } from '../tmf-proxy';
 import { CatalogDefaults } from './catalog-defaults';
@@ -25,8 +31,14 @@ const INVALID_NAME = /[<>%'"|]/;
 const catalogsQuery = z.strictObject({
     ...pagination,
     ...sorting(),
-    lifecycleStatus: z.string().regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/).optional(),
-    'relatedParty.id': z.string().regex(/^[A-Za-z0-9:._-]{1,200}$/).optional()
+    lifecycleStatus: z
+        .string()
+        .regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/)
+        .optional(),
+    'relatedParty.id': z
+        .string()
+        .regex(/^[A-Za-z0-9:._-]{1,200}$/)
+        .optional()
 });
 
 const CATALOG: SpecificationApi = {
@@ -41,12 +53,15 @@ const CATALOG: SpecificationApi = {
         notOwner: 'The user making the request and the specified owner are not the same user',
         update: 'The user making the request is not the owner of the accessed resource',
         missing: 'The required resource does not exist',
-        retireInUse: (inUse) => `Cannot retire a catalog without retiring all the offerings in it (blocked by offerings ${inUse.map((offering) => String(offering['id'])).join(', ')})`
+        retireInUse: (inUse) =>
+            `Cannot retire a catalog without retiring all the offerings in it (blocked by offerings ${inUse.map((offering) => String(offering['id'])).join(', ')})`
     }
 };
 
 const categoryIds = (catalog: Record<string, unknown>): string[] =>
-    (Array.isArray(catalog['category']) ? (catalog['category'] as unknown[]) : []).flatMap((category) => (isRecord(category) && typeof category['id'] === 'string' ? [category['id']] : []));
+    (Array.isArray(catalog['category']) ? (catalog['category'] as unknown[]) : []).flatMap((category) =>
+        isRecord(category) && typeof category['id'] === 'string' ? [category['id']] : []
+    );
 
 /**
  * The catalogs a seller owns. A catalog has a name that no other has and a root category of its own, which is made with it and
@@ -55,7 +70,13 @@ const categoryIds = (catalog: Record<string, unknown>): string[] =>
  */
 @Injectable()
 export class Catalogs extends Specifications {
-    constructor(proxy: TmfProxy, owned: OwnedResources, config: AppConfigService, sellers: SellerParties, private readonly defaults: CatalogDefaults) {
+    constructor(
+        proxy: TmfProxy,
+        owned: OwnedResources,
+        config: AppConfigService,
+        sellers: SellerParties,
+        private readonly defaults: CatalogDefaults
+    ) {
         super(proxy, owned, config, sellers, CATALOG);
     }
 
@@ -79,7 +100,12 @@ export class Catalogs extends Specifications {
             await this.listWithOfferings(req, res, params);
             return;
         }
-        await this.proxy.forward(req, res, { upstream: 'tmforum.catalog', path: '/catalog', search: params.size === 0 ? '' : `?${params.toString()}`, responseHeaders: own ? PRIVATE : {} });
+        await this.proxy.forward(req, res, {
+            upstream: 'tmforum.catalog',
+            path: '/catalog',
+            search: params.size === 0 ? '' : `?${params.toString()}`,
+            responseHeaders: own ? PRIVATE : {}
+        });
     }
 
     /**
@@ -104,7 +130,12 @@ export class Catalogs extends Specifications {
                 const query = new URLSearchParams(rest);
                 query.set('offset', String(from));
                 query.set('limit', String(size));
-                const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/catalog', method: 'GET', search: `?${query.toString()}` });
+                const response = await this.proxy.send(req, {
+                    upstream: 'tmforum.catalog',
+                    path: '/catalog',
+                    method: 'GET',
+                    search: `?${query.toString()}`
+                });
                 const found = parseJson(response.body);
                 if (response.status >= 400 || !Array.isArray(found)) {
                     throw new BadGatewayError('The catalogs could not be read');
@@ -126,8 +157,18 @@ export class Catalogs extends Specifications {
             return false;
         }
         // An offering made for a buyer is not one that anybody may buy
-        const search = new URLSearchParams({ category: categories.join(','), lifecycleStatus: 'Launched', limit: '1', 'relatedParty.role*': `^(?!${this.config.auth.roles.customer}$).*$` });
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOffering', method: 'GET', search: `?${search.toString()}` });
+        const search = new URLSearchParams({
+            category: categories.join(','),
+            lifecycleStatus: 'Launched',
+            limit: '1',
+            'relatedParty.role*': `^(?!${this.config.auth.roles.customer}$).*$`
+        });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/productOffering',
+            method: 'GET',
+            search: `?${search.toString()}`
+        });
         const found = parseJson(response.body);
         if (response.status >= 400 || !Array.isArray(found)) {
             throw new BadGatewayError('The offerings of a catalog could not be read');
@@ -141,10 +182,18 @@ export class Catalogs extends Specifications {
      */
     async updateAsAdministrator(req: Request, res: Response, id: string, body: string): Promise<void> {
         const changes = JSON.parse(body) as Record<string, unknown>;
-        if (Object.keys(changes).length === 0 || Object.keys(changes).some((field) => field !== 'name' && field !== 'description')) {
+        if (
+            Object.keys(changes).length === 0 ||
+            Object.keys(changes).some((field) => field !== 'name' && field !== 'description')
+        ) {
             throw new DomainError('Only the name and the description of a catalog can be changed here', 400);
         }
-        const read = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'GET', search: '' });
+        const read = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (read.status === 404) {
             throw new NotFoundError('The required resource does not exist');
         }
@@ -154,17 +203,34 @@ export class Catalogs extends Specifications {
         }
         validateNameAndDescription(changes, 'Catalog', false, this.config.limits);
         await this.beforeUpdate(req, id, current, changes);
-        await this.proxy.forward(req, res, { upstream: 'tmforum.catalog', path: this.path(id), body: JSON.stringify(changes), ...AS_JSON, search: '' });
+        await this.proxy.forward(req, res, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            body: JSON.stringify(changes),
+            ...AS_JSON,
+            search: ''
+        });
     }
 
     /** The default catalog and the system categories are the platform's: nobody else can make a catalog the default one, and a catalog cannot be named as a system category. */
     private assertNotReserved(changes: Record<string, unknown>, previous: Record<string, unknown> | undefined): void {
         const type = changes['catalogType'];
-        if (typeof type === 'string' && type.toLowerCase() === DEFAULT_CATALOG_TYPE && previous?.['catalogType'] !== DEFAULT_CATALOG_TYPE) {
-            throw new ForbiddenError(`The catalog type ${DEFAULT_CATALOG_TYPE} is reserved to the default catalog of the platform`);
+        if (
+            typeof type === 'string' &&
+            type.toLowerCase() === DEFAULT_CATALOG_TYPE &&
+            previous?.['catalogType'] !== DEFAULT_CATALOG_TYPE
+        ) {
+            throw new ForbiddenError(
+                `The catalog type ${DEFAULT_CATALOG_TYPE} is reserved to the default catalog of the platform`
+            );
         }
         const name = changes['name'];
-        if (typeof name === 'string' && this.config.catalog.systemCategories.some((category) => category.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+        if (
+            typeof name === 'string' &&
+            this.config.catalog.systemCategories.some(
+                (category) => category.name.trim().toLowerCase() === name.trim().toLowerCase()
+            )
+        ) {
             throw new DomainError('This catalog name is reserved', 409);
         }
     }
@@ -187,6 +253,49 @@ export class Catalogs extends Specifications {
         return Promise.resolve(undefined);
     }
 
+    protected override assertDiscardable(_req: Request, current: Record<string, unknown>): Promise<void> {
+        this.assertNotPlatform('DELETE', String(current['id']), undefined);
+        return Promise.resolve();
+    }
+
+    /**
+     * The category that was made with the catalog goes with it. Only the root category of the seller is theirs to remove: the
+     * categories of the system and of the marketplace, which a catalog may also name, are not.
+     */
+    protected override async afterDiscard(req: Request, discarded: Record<string, unknown>): Promise<void> {
+        const partyId = callerParty(req, this.api.messages.update);
+        for (const categoryId of categoryIds(discarded)) {
+            const path = `/category/${encodeURIComponent(categoryId)}`;
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path,
+                method: 'GET',
+                search: ''
+            });
+            const category = parseJson(response.body);
+            if (
+                response.status >= 400 ||
+                !isRecord(category) ||
+                category['isRoot'] !== true ||
+                !isRelatedAs(category, partyId, this.config.auth.roles.seller)
+            ) {
+                continue;
+            }
+            const removed = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path,
+                method: 'DELETE',
+                search: ''
+            });
+            if (removed.status >= 400) {
+                this.logger.warn(
+                    { categoryId, statusCode: removed.status },
+                    'The category of a deleted catalog could not be deleted'
+                );
+            }
+        }
+    }
+
     protected override async beforeCreate(req: Request, catalog: Record<string, unknown>): Promise<Undo | undefined> {
         this.assertNotReserved(catalog, undefined);
         await this.assertNameFree(req, catalog['name'], undefined);
@@ -198,7 +307,13 @@ export class Catalogs extends Specifications {
             lifecycleStatus: 'Launched',
             relatedParty: this.sellers.of(seller as Record<string, unknown>, requireUser(req))
         };
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/category', body: JSON.stringify(category), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/category',
+            body: JSON.stringify(category),
+            ...AS_JSON,
+            search: ''
+        });
         const created = parseJson(response.body);
         if (response.status >= 400 || !isRecord(created) || typeof created['id'] !== 'string') {
             throw new BadGatewayError('Error creating the associated category');
@@ -214,17 +329,27 @@ export class Catalogs extends Specifications {
                     ...AS_JSON,
                     search: ''
                 });
-                return retired.status < 400 ? undefined : `the category ${created['id'] as string} could not be retired`;
+                return retired.status < 400
+                    ? undefined
+                    : `the category ${created['id'] as string} could not be retired`;
             } catch {
                 return `the category ${created['id'] as string} could not be retired`;
             }
         };
     }
 
-    protected override async beforeUpdate(req: Request, id: string, current: Record<string, unknown>, changes: Record<string, unknown>): Promise<Undo | undefined> {
+    protected override async beforeUpdate(
+        req: Request,
+        id: string,
+        current: Record<string, unknown>,
+        changes: Record<string, unknown>
+    ): Promise<Undo | undefined> {
         this.assertNotPlatform('PATCH', id, changes);
         this.assertNotReserved(changes, current);
-        if ('category' in changes && categoryIds(changes).toSorted().join() !== categoryIds(current).toSorted().join()) {
+        if (
+            'category' in changes &&
+            categoryIds(changes).toSorted().join() !== categoryIds(current).toSorted().join()
+        ) {
             throw new DomainError('The field "category" can not be modified', 409);
         }
         if (typeof changes['name'] === 'string') {
@@ -234,7 +359,12 @@ export class Catalogs extends Specifications {
     }
 
     protected override async dependentsFilter(req: Request, id: string): Promise<string | undefined> {
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         const catalog = parseJson(response.body);
         if (response.status >= 400 || !isRecord(catalog)) {
             throw new BadGatewayError('The catalog could not be read');
@@ -247,7 +377,12 @@ export class Catalogs extends Specifications {
         if (typeof name !== 'string' || INVALID_NAME.test(name)) {
             throw new DomainError('Invalid format, these characters have been temporarily disabled', 400);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/catalog', method: 'GET', search: `?name=${encodeURIComponent(name)}` });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/catalog',
+            method: 'GET',
+            search: `?name=${encodeURIComponent(name)}`
+        });
         const same = parseJson(response.body);
         if (response.status >= 400 || !Array.isArray(same)) {
             throw new BadGatewayError('It was impossible to check if there is another catalog with the same name');

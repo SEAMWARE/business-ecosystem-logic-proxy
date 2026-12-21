@@ -10,6 +10,7 @@ import { callerParty, isOwnedOnlyBy, isRecord, isRelatedAs } from '../related-pa
 import { SellerParties } from '../seller-parties';
 import { TmfProxy, type ProxyTarget } from '../tmf-proxy';
 import {
+    isDraft,
     isInUse,
     isRetired,
     isValidStatusTransition,
@@ -49,6 +50,14 @@ export interface SpecificationApi {
     };
 }
 
+/** Something that refers to a specification: where to look for it and how it names the specification, with what it is called in a refusal. */
+export interface Reference {
+    upstream: UpstreamName;
+    path: string;
+    query: string;
+    noun: string;
+}
+
 /** Takes back what was done before a step that failed; what it returns, when there is something, is what it could not take back. */
 export type Undo = () => Promise<string | undefined>;
 
@@ -80,7 +89,7 @@ export const parseJson = (text: string): unknown => {
  * that made something elsewhere takes it back when it fails.
  */
 export class Specifications {
-    private readonly logger = new Logger(Specifications.name);
+    protected readonly logger = new Logger(Specifications.name);
 
     constructor(
         protected readonly proxy: TmfProxy,
@@ -177,10 +186,7 @@ export class Specifications {
         await this.validate(specification);
         const undo = await this.beforeCreate(req, specification);
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
-        specification['relatedParty'] = this.sellers.of(
-            seller as Record<string, unknown>,
-            requireUser(req)
-        );
+        specification['relatedParty'] = this.sellers.of(seller as Record<string, unknown>, requireUser(req));
         const response = await this.sendOrUndo(
             req,
             {
@@ -237,9 +243,16 @@ export class Specifications {
         this.proxy.reply(res, response);
     }
 
-    /** A delete retires the specification, which stays in the catalog. */
+    /**
+     * A delete takes a draft away for good, and only when nothing refers to it; anything else, which was launched at some time, is retired
+     * and stays in the catalog.
+     */
     async retire(req: Request, res: Response, id: string): Promise<void> {
         const current = await this.owner(req, id);
+        if (this.discardsDrafts && isDraft(current['lifecycleStatus'])) {
+            await this.discard(req, res, id, current);
+            return;
+        }
         if (!isInUse(current)) {
             throw new DomainError('The resource is already retired', 409);
         }
@@ -258,6 +271,75 @@ export class Specifications {
             `The ${this.api.noun.toLowerCase()} could not be retired`
         );
         this.proxy.reply(res, response);
+    }
+
+    /** Whether a draft is deleted for good; a specification that has more than itself to take away says that it is not and is retired instead. */
+    protected readonly discardsDrafts: boolean = true;
+
+    /** What refers to the specification, and so keeps it from being deleted: by default what names it in `dependents.field`. */
+    protected async references(req: Request, id: string): Promise<Reference[]> {
+        const { dependents } = this.api;
+        const filter = dependents === undefined ? undefined : await this.dependentsFilter(req, id);
+        return dependents === undefined || filter === undefined
+            ? []
+            : [{ upstream: dependents.upstream, path: dependents.path, query: filter, noun: dependents.noun }];
+    }
+
+    /** A specification that cannot be deleted whatever it is in; it says why by throwing. */
+    protected assertDiscardable(_req: Request, _current: Record<string, unknown>): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /** Once a draft is deleted, what only it needed goes too. The delete was made, so a failure here is only logged. */
+    protected afterDiscard(_req: Request, _discarded: Record<string, unknown>): Promise<void> {
+        return Promise.resolve();
+    }
+
+    private async discard(req: Request, res: Response, id: string, current: Record<string, unknown>): Promise<void> {
+        await this.assertDiscardable(req, current);
+        await this.assertUnreferenced(req, id);
+        const response = await this.proxy.send(req, {
+            upstream: this.api.upstream,
+            path: this.path(id),
+            method: 'DELETE',
+            search: ''
+        });
+        if (response.status < 400) {
+            this.logger.log({ collection: this.api.collection, id }, 'A draft was deleted');
+            try {
+                await this.afterDiscard(req, current);
+            } catch (error) {
+                this.logger.warn(
+                    { collection: this.api.collection, id, err: error },
+                    'A draft was deleted and what it left could not be cleaned up'
+                );
+            }
+        }
+        this.proxy.reply(res, response);
+    }
+
+    /** Nothing refers to the specification, not even what is retired: a reference to what is gone would be left pointing at nothing. */
+    private async assertUnreferenced(req: Request, id: string): Promise<void> {
+        for (const reference of await this.references(req, id)) {
+            const response = await this.proxy.send(req, {
+                upstream: reference.upstream,
+                path: reference.path,
+                method: 'GET',
+                search: `?${reference.query}&fields=id&limit=1`
+            });
+            const found = parseJson(response.body);
+            if (response.status >= 400 || !Array.isArray(found)) {
+                throw new BadGatewayError(
+                    `The ${reference.noun} of the ${this.api.noun.toLowerCase()} could not be read`
+                );
+            }
+            if (found.length > 0) {
+                throw new DomainError(
+                    `The ${this.api.noun.toLowerCase()} cannot be deleted because it is used by ${reference.noun}`,
+                    409
+                );
+            }
+        }
     }
 
     /** Sends a step, and when it fails takes back what the steps before it made; if that cannot be done the client is told what is left. */

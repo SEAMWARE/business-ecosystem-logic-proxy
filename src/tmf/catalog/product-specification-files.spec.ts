@@ -7,6 +7,7 @@ import type { OwnedResources } from '../owned-resources';
 import type { SellerParties } from '../seller-parties';
 import type { TmfProxy } from '../tmf-proxy';
 import type { ChargingAssets } from '../charging-assets';
+import type { DiscardHooks } from '../discard-hooks';
 import type { PriceReferences } from './price-references';
 import { ProductSpecifications } from './product-specifications';
 
@@ -21,7 +22,8 @@ const setup = () => {
         {} as SellerParties,
         {} as ChargingAssets,
         {} as PriceReferences,
-        { checkProductSpecFiles } as unknown as FileGuards
+        { checkProductSpecFiles } as unknown as FileGuards,
+        {} as DiscardHooks
     ) as unknown as Validation;
     return { specifications, checkProductSpecFiles, req: { user: { partyId: 'p-ana' } } as unknown as Request };
 };

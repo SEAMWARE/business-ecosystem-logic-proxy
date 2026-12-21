@@ -12,6 +12,7 @@ import { AS_JSON, PRIVATE } from '../http-options';
 import { callerParty, isRecord, isRelatedAs } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
 import {
+    isDraft,
     isRetired,
     isValidStatusTransition,
     sameRelatedParties,
@@ -413,6 +414,10 @@ export class Offerings {
         const partyId = callerParty(req, 'The user making the request is not the owner of the accessed resource');
         const current = await this.readOne(req, id);
         await this.assertOwner(req, current, partyId);
+        if (isDraft(current['lifecycleStatus'])) {
+            await this.discard(req, res, id, current, partyId);
+            return;
+        }
         if (isRetired(current['lifecycleStatus'])) {
             throw new DomainError('The resource is already retired', 409);
         }
@@ -428,6 +433,104 @@ export class Offerings {
             await this.tell(req, response.body, id, 'retired');
         }
         this.proxy.reply(res, response);
+    }
+
+    /** A draft is taken away for good, unless it is part of a bundle; its prices go with it. */
+    private async discard(req: Request, res: Response, id: string, offering: Json, partyId: string): Promise<void> {
+        if ((await this.offeringsReferring(req, 'bundledProductOffering.id', id, 1)).length > 0) {
+            throw new DomainError(
+                'The product offering cannot be deleted because it is included in offering bundles',
+                409
+            );
+        }
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'DELETE',
+            search: ''
+        });
+        if (response.status < 400) {
+            this.logger.log({ offeringId: id }, 'A draft offering was deleted');
+            try {
+                await this.deletePrices(req, offering, partyId);
+            } catch (error) {
+                this.logger.warn(
+                    { offeringId: id, err: error },
+                    'A draft offering was deleted and its prices could not be cleaned up'
+                );
+            }
+        }
+        this.proxy.reply(res, response);
+    }
+
+    /** The ids of the offerings that name `value` in `field`; a few are enough to know whether there are any. */
+    private async offeringsReferring(req: Request, field: string, value: string, limit: number): Promise<string[]> {
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/productOffering',
+            method: 'GET',
+            search: `?${field}=${encodeURIComponent(value)}&fields=id&limit=${limit}`
+        });
+        const found = parseJson(response.body);
+        if (response.status >= 400 || !Array.isArray(found)) {
+            throw new BadGatewayError('The offerings that refer to the offering could not be read');
+        }
+        return found.flatMap((one) => (isRecord(one) && typeof one['id'] === 'string' ? [one['id']] : []));
+    }
+
+    private async priceOf(req: Request, id: string): Promise<Json | undefined> {
+        if (!isResourceId(id)) {
+            return undefined;
+        }
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: `/productOfferingPrice/${encodeURIComponent(id)}`,
+            method: 'GET',
+            search: ''
+        });
+        const found = parseJson(response.body);
+        return response.status < 400 && isRecord(found) ? found : undefined;
+    }
+
+    /**
+     * The prices of a deleted offering and the components of its price plans. Only what is the caller's goes, and what another offering
+     * still names stays: the offering names the ids, and they are not proof that they are its own.
+     */
+    private async deletePrices(req: Request, offering: Json, partyId: string): Promise<void> {
+        const idsOf = (references: unknown): string[] =>
+            (Array.isArray(references) ? (references as unknown[]) : []).flatMap((one) =>
+                isRecord(one) && typeof one['id'] === 'string' ? [one['id']] : []
+            );
+        const own = new Map<string, Json>();
+        for (const id of idsOf(offering['productOfferingPrice'])) {
+            const price = await this.priceOf(req, id);
+            if (price !== undefined && isRelatedAs(price, partyId, this.roles.seller)) {
+                own.set(id, price);
+                for (const componentId of idsOf(price['bundledPopRelationship'])) {
+                    const component = own.has(componentId) ? undefined : await this.priceOf(req, componentId);
+                    if (component !== undefined && isRelatedAs(component, partyId, this.roles.seller)) {
+                        own.set(componentId, component);
+                    }
+                }
+            }
+        }
+        for (const id of own.keys()) {
+            if ((await this.offeringsReferring(req, 'productOfferingPrice.id', id, 1)).length > 0) {
+                continue;
+            }
+            const removed = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: `/productOfferingPrice/${encodeURIComponent(id)}`,
+                method: 'DELETE',
+                search: ''
+            });
+            if (removed.status >= 400) {
+                this.logger.warn(
+                    { priceId: id, statusCode: removed.status },
+                    'The price of a deleted offering could not be deleted'
+                );
+            }
+        }
     }
 
     /** The charging backend is told what the offering is now; the change was made, so when it cannot be told it is only logged. */

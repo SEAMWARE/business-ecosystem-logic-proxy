@@ -19,7 +19,8 @@ const SPEC_API = '/tmf-api/resourceCatalog/v4/resourceSpecification';
 const PRODUCT_SPECS = '/tmf-api/productCatalogManagement/v4/productSpecification';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const SELLER = { id: 'p-shop', role: 'Seller' };
-const spec = (extra: object = {}) => JSON.stringify({ id: 'r-1', name: 'Dataset', lifecycleStatus: 'Active', relatedParty: [SELLER], ...extra });
+const spec = (extra: object = {}) =>
+    JSON.stringify({ id: 'r-1', name: 'Dataset', lifecycleStatus: 'Active', relatedParty: [SELLER], ...extra });
 
 interface Reply {
     status: number;
@@ -41,7 +42,12 @@ let productSpecs: (offset: number) => Reply;
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port), BAE_UPSTREAMS__CHARGING__HOST: '127.0.0.1', BAE_UPSTREAMS__CHARGING__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port),
+        BAE_UPSTREAMS__CHARGING__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__CHARGING__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -77,15 +83,22 @@ beforeEach(() => {
     });
 });
 
-const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
+const call = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const methods = (): (string | undefined)[] => seen.map((request) => request.method);
 const sentQuery = (): [string, string][] => [...new URL(`http://x${seen[0]?.url ?? ''}`).searchParams.entries()];
 const seller = (extra: Record<string, string> = JSON_HEADERS) => ({ ...AS_SELLER, ...extra });
 
 describe('GET /resource/resourceSpecification, the list', () => {
     it('is the list of the seller: every filter goes on, then the party and its role', async () => {
-        const res = await call('/resource/resourceSpecification?limit=6&offset=0&lifecycleStatus=Active,Launched&sort=-lastUpdate&name*=data&relatedParty.id=p-victim', { headers: AS_SELLER });
+        const res = await call(
+            '/resource/resourceSpecification?limit=6&offset=0&lifecycleStatus=Active,Launched&sort=-lastUpdate&name*=data&relatedParty.id=p-victim',
+            { headers: AS_SELLER }
+        );
 
         expect(res.status).toBe(200);
         expect(sentQuery()).toEqual([
@@ -108,14 +121,17 @@ describe('GET /resource/resourceSpecification, the list', () => {
 describe('GET /resource/resourceSpecification/:id', () => {
     const read = (headers: Record<string, string> = {}) => call('/resource/resourceSpecification/r-1', { headers });
 
-    it.each(['Launched', 'Retired', 'Obsolete', 'launched'])('is given to anybody when it is %s, and nothing of the query is sent', async (status) => {
-        current = { status: 200, body: spec({ lifecycleStatus: status }) };
-        const res = await call('/resource/resourceSpecification/r-1?fields=name');
+    it.each(['Launched', 'Retired', 'Obsolete', 'launched'])(
+        'is given to anybody when it is %s, and nothing of the query is sent',
+        async (status) => {
+            current = { status: 200, body: spec({ lifecycleStatus: status }) };
+            const res = await call('/resource/resourceSpecification/r-1?fields=name');
 
-        expect(res.status).toBe(200);
-        expect(await res.json()).toEqual(JSON.parse(spec({ lifecycleStatus: status })));
-        expect(seen[0]?.url).toBe(`${SPEC_API}/r-1`);
-    });
+            expect(res.status).toBe(200);
+            expect(await res.json()).toEqual(JSON.parse(spec({ lifecycleStatus: status })));
+            expect(seen[0]?.url).toBe(`${SPEC_API}/r-1`);
+        }
+    );
 
     it('is asked for with the identity of whoever is logged in', async () => {
         current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
@@ -182,25 +198,48 @@ describe('GET /resource/resourceSpecification/:id', () => {
 });
 
 describe('POST /resource/resourceSpecification', () => {
-    const post = (body: string, headers: Record<string, string> = seller()) => call('/resource/resourceSpecification', { method: 'POST', headers, body });
+    const post = (body: string, headers: Record<string, string> = seller()) =>
+        call('/resource/resourceSpecification', { method: 'POST', headers, body });
 
     it('creates the specification of the seller, as it was checked', async () => {
         const res = await post('{"name":"Dataset","name":"Other","relatedParty":[{"id":"p-shop","role":"Seller"}]}');
 
         expect(res.status).toBe(200);
-        expect(seen).toEqual([{ method: 'POST', url: SPEC_API, body: '{"name":"Other","relatedParty":[{"id":"p-shop","href":"p-shop","name":"u-sam","role":"Seller","@referredType":"Individual"}]}' }]);
+        expect(seen).toEqual([
+            {
+                method: 'POST',
+                url: SPEC_API,
+                body: '{"name":"Other","relatedParty":[{"id":"p-shop","href":"p-shop","name":"u-sam","role":"Seller","@referredType":"Individual"}]}'
+            }
+        ]);
     });
 
     it('drops the id and the href, so a specification of somebody else cannot be written over', async () => {
-        await post('{"id":"r-victim","href":"r-victim","name":"Dataset","relatedParty":[{"id":"p-shop","role":"Seller"}]}');
-        expect(seen).toEqual([{ method: 'POST', url: SPEC_API, body: '{"name":"Dataset","relatedParty":[{"id":"p-shop","href":"p-shop","name":"u-sam","role":"Seller","@referredType":"Individual"}]}' }]);
+        await post(
+            '{"id":"r-victim","href":"r-victim","name":"Dataset","relatedParty":[{"id":"p-shop","role":"Seller"}]}'
+        );
+        expect(seen).toEqual([
+            {
+                method: 'POST',
+                url: SPEC_API,
+                body: '{"name":"Dataset","relatedParty":[{"id":"p-shop","href":"p-shop","name":"u-sam","role":"Seller","@referredType":"Individual"}]}'
+            }
+        ]);
     });
 
     it('names the seller as v11 did, and the operator of the marketplace after them when there is one', async () => {
-        const operator = { id: 'urn:ngsi-ld:organization:op', href: 'urn:ngsi-ld:organization:op', name: 'did:elsi:VATES-1', role: 'SellerOperator', '@referredType': 'Organization' };
+        const operator = {
+            id: 'urn:ngsi-ld:organization:op',
+            href: 'urn:ngsi-ld:organization:op',
+            name: 'did:elsi:VATES-1',
+            role: 'SellerOperator',
+            '@referredType': 'Organization'
+        };
         const seller = vi.spyOn(OperatorService.prototype, 'seller').mockReturnValue(operator);
         try {
-            await post('{"name":"Dataset","relatedParty":[{"id":"p-shop","role":"Seller","href":"https://evil.example","name":"Somebody"}]}');
+            await post(
+                '{"name":"Dataset","relatedParty":[{"id":"p-shop","role":"Seller","href":"https://evil.example","name":"Somebody"}]}'
+            );
         } finally {
             seller.mockRestore();
         }
@@ -227,7 +266,10 @@ describe('POST /resource/resourceSpecification', () => {
     });
 
     it('refuses a user who is not a seller, even for their own party', async () => {
-        const res = await post(spec({ relatedParty: [{ id: 'p-ana', role: 'Seller' }] }), { ...LOGGED_IN, ...JSON_HEADERS });
+        const res = await post(spec({ relatedParty: [{ id: 'p-ana', role: 'Seller' }] }), {
+            ...LOGGED_IN,
+            ...JSON_HEADERS
+        });
         expect(res.status).toBe(403);
         expect(seen).toEqual([]);
     });
@@ -236,9 +278,17 @@ describe('POST /resource/resourceSpecification', () => {
         ['no name', JSON.stringify({ relatedParty: [SELLER] }), 'Resource spec name is mandatory'],
         ['a name that is not a string', spec({ name: 5 }), 'Resource spec name must be a string'],
         ['an empty name', spec({ name: '  ' }), 'Resource spec name is empty'],
-        ['a name that is too long', spec({ name: 'x'.repeat(101) }), 'Resource spec name is too long, it must be less than 100 characters'],
+        [
+            'a name that is too long',
+            spec({ name: 'x'.repeat(101) }),
+            'Resource spec name is too long, it must be less than 100 characters'
+        ],
         ['a description that is not a string', spec({ description: 5 }), 'Resource spec description must be a string'],
-        ['a description that is too long', spec({ description: 'x'.repeat(100001) }), 'Resource spec description is too long, it must be less than 100.000 characters']
+        [
+            'a description that is too long',
+            spec({ description: 'x'.repeat(100001) }),
+            'Resource spec description is too long, it must be less than 100.000 characters'
+        ]
     ])('refuses %s with 422 and does not call the upstream', async (_name, body, error) => {
         const res = await post(body);
         expect(res.status).toBe(422);
@@ -258,7 +308,8 @@ describe('POST /resource/resourceSpecification', () => {
 });
 
 describe('PATCH /resource/resourceSpecification/:id', () => {
-    const patch = (body: string, headers: Record<string, string> = seller()) => call('/resource/resourceSpecification/r-1', { method: 'PATCH', headers, body });
+    const patch = (body: string, headers: Record<string, string> = seller()) =>
+        call('/resource/resourceSpecification/r-1', { method: 'PATCH', headers, body });
 
     it('reads the specification and then changes it, as its seller', async () => {
         const res = await patch('{"name":"Changed"}');
@@ -272,7 +323,9 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
 
     it('accepts the related parties as they are, in any order', async () => {
         current = { status: 200, body: spec({ relatedParty: [SELLER, { id: 'p-x', role: 'Buyer' }] }) };
-        expect((await patch(JSON.stringify({ relatedParty: [{ id: 'p-x', role: 'Buyer' }, SELLER] }))).status).toBe(200);
+        expect((await patch(JSON.stringify({ relatedParty: [{ id: 'p-x', role: 'Buyer' }, SELLER] }))).status).toBe(
+            200
+        );
     });
 
     it.each([
@@ -352,11 +405,16 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
 
         it('retires a specification that no product specification uses any more', async () => {
             current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
-            productSpecs = () => ({ status: 200, body: '[{"lifecycleStatus":"Retired"},{"lifecycleStatus":"obsolete"}]' });
+            productSpecs = () => ({
+                status: 200,
+                body: '[{"lifecycleStatus":"Retired"},{"lifecycleStatus":"obsolete"}]'
+            });
             const res = await patch('{"lifecycleStatus":"Retired"}');
 
             expect(res.status).toBe(200);
-            expect(seen[1]?.url).toBe(`${PRODUCT_SPECS}?resourceSpecification.id=r-1&fields=lifecycleStatus&limit=100&offset=0`);
+            expect(seen[1]?.url).toBe(
+                `${PRODUCT_SPECS}?resourceSpecification.id=r-1&fields=lifecycleStatus&limit=100&offset=0`
+            );
             expect(methods()).toEqual(['GET', 'GET', 'PATCH']);
         });
 
@@ -369,14 +427,19 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
             const res = await patch('{"lifecycleStatus":"Retired"}');
 
             expect(res.status).toBe(409);
-            expect(await res.json()).toEqual({ error: 'Cannot retire a resource spec without retiring all product specs linked with it' });
+            expect(await res.json()).toEqual({
+                error: 'Cannot retire a resource spec without retiring all product specs linked with it'
+            });
             expect(methods()).toEqual(['GET', 'GET']);
         });
 
         it('looks at every page of product specifications, not only the first', async () => {
             current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
             const retired = JSON.stringify(Array.from({ length: 100 }, () => ({ lifecycleStatus: 'Retired' })));
-            productSpecs = (offset) => ({ status: 200, body: offset === 0 ? retired : '[{"lifecycleStatus":"Launched"}]' });
+            productSpecs = (offset) => ({
+                status: 200,
+                body: offset === 0 ? retired : '[{"lifecycleStatus":"Launched"}]'
+            });
 
             expect((await patch('{"lifecycleStatus":"Retired"}')).status).toBe(409);
             expect(methods()).toEqual(['GET', 'GET', 'GET']);
@@ -394,17 +457,24 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
         it.each([
             ['an error', { status: 500, body: '{}' }],
             ['something that is not a list', { status: 200, body: '{"a":1}' }]
-        ])('does not retire a specification when the product specifications cannot be read: %s', async (_name, reply) => {
-            current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
-            productSpecs = () => reply;
-            expect((await patch('{"lifecycleStatus":"Retired"}')).status).toBe(502);
-            expect(methods()).toEqual(['GET', 'GET']);
-        });
+        ])(
+            'does not retire a specification when the product specifications cannot be read: %s',
+            async (_name, reply) => {
+                current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
+                productSpecs = () => reply;
+                expect((await patch('{"lifecycleStatus":"Retired"}')).status).toBe(502);
+                expect(methods()).toEqual(['GET', 'GET']);
+            }
+        );
     });
 
     it.each([
         ['an empty name', '{"name":""}', 'Resource spec name is empty'],
-        ['a description that is too long', JSON.stringify({ description: 'x'.repeat(100001) }), 'Resource spec description is too long, it must be less than 100.000 characters']
+        [
+            'a description that is too long',
+            JSON.stringify({ description: 'x'.repeat(100001) }),
+            'Resource spec description is too long, it must be less than 100.000 characters'
+        ]
     ])('refuses %s with 422 and does not change anything', async (_name, body, error) => {
         const res = await patch(body);
         expect(res.status).toBe(422);
@@ -424,7 +494,13 @@ describe('PATCH /resource/resourceSpecification/:id', () => {
 });
 
 describe('DELETE /resource/resourceSpecification/:id', () => {
-    const remove = (headers: Record<string, string> = AS_SELLER) => call('/resource/resourceSpecification/r-1', { method: 'DELETE', headers });
+    const remove = (headers: Record<string, string> = AS_SELLER) =>
+        call('/resource/resourceSpecification/r-1', { method: 'DELETE', headers });
+
+    // What was launched is retired; a draft, which is `Active`, is deleted instead
+    beforeEach(() => {
+        current = { status: 200, body: spec({ lifecycleStatus: 'Launched' }) };
+    });
 
     it('retires the specification of the seller, which is a change of its status', async () => {
         const res = await remove();
@@ -443,14 +519,17 @@ describe('DELETE /resource/resourceSpecification/:id', () => {
         expect(methods()).toEqual(['GET', 'GET']);
     });
 
-    it.each(['Retired', 'Obsolete'])('refuses a specification that is %s already, so it is not taken back', async (status) => {
-        current = { status: 200, body: spec({ lifecycleStatus: status }) };
-        const res = await remove();
+    it.each(['Retired', 'Obsolete'])(
+        'refuses a specification that is %s already, so it is not taken back',
+        async (status) => {
+            current = { status: 200, body: spec({ lifecycleStatus: status }) };
+            const res = await remove();
 
-        expect(res.status).toBe(409);
-        expect(await res.json()).toEqual({ error: 'The resource is already retired' });
-        expect(methods()).toEqual(['GET']);
-    });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toEqual({ error: 'The resource is already retired' });
+            expect(methods()).toEqual(['GET']);
+        }
+    );
 
     it('refuses the specification of somebody else and a user who is not a seller', async () => {
         current = { status: 200, body: spec({ relatedParty: [{ id: 'p-other', role: 'Seller' }] }) };
@@ -486,7 +565,11 @@ describe('the rest of /resource', () => {
         ['GET', '/other'],
         ['GET', '']
     ])('%s /resource%s is not found, and nothing is written', async (method, path) => {
-        const res = await call(`/resource${path}`, { method, headers: seller(), ...(method === 'GET' ? {} : { body: '{"name":"x"}' }) });
+        const res = await call(`/resource${path}`, {
+            method,
+            headers: seller(),
+            ...(method === 'GET' ? {} : { body: '{"name":"x"}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(seen).toEqual([]);
