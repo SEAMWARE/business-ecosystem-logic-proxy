@@ -371,15 +371,13 @@ export const ConfigSchema = z
                 .record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown())
                 .default({})
         }),
-        policyTemplates: z.object({
-            enabled: booleanLike,
-            // The predefined policies that the platform ships, by key. What each one is checked as at start-up (`PolicyTemplateDefaultsService`); here
-            // only the key, so that a layer of the configuration can add one or override a field of one (objects are merged key by key). `null`, or
-            // `enabled: false`, takes one away
-            defaults: z
-                .record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown())
-                .default({})
-        }),
+        // The templates of ODRL policy are the contract manager's: the proxy keeps none. Without its address the feature is not available
+        policyTemplates: z
+            .object({ enabled: booleanLike, url: z.url().optional(), timeoutMs: z.coerce.number().int().positive() })
+            .refine((templates) => !templates.enabled || templates.url !== undefined, {
+                path: ['url'],
+                message: 'is required when policyTemplates.enabled is true'
+            }),
         blueprints: z.object({ enabled: booleanLike }),
         software: z.object({ enabled: booleanLike }),
         // The file service, which keeps the files of the datasets. Its address is not one of the upstreams: files are streamed through

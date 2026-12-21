@@ -78,7 +78,7 @@ const VALUE: AppConfig = {
     datasets: { enabled: false },
     apiAccess: { enabled: false },
     credentialTemplates: { enabled: false, defaults: {} },
-    policyTemplates: { enabled: false, defaults: {} },
+    policyTemplates: { enabled: false, timeoutMs: 10000 },
     blueprints: { enabled: true },
     software: { enabled: true },
     fileService: {

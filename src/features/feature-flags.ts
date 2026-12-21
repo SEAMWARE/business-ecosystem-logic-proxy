@@ -40,7 +40,7 @@ export const FEATURES = {
     policyTemplates: {
         dbName: 'policyTemplatesEnabled',
         enabled: (c) => c.policyTemplates.enabled,
-        configured: always
+        configured: (c) => c.policyTemplates.url !== undefined
     },
     blueprints: { dbName: 'blueprintsEnabled', enabled: (c) => c.blueprints.enabled, configured: always },
     software: { dbName: 'softwareEnabled', enabled: (c) => c.software.enabled, configured: always },

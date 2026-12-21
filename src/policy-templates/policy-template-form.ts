@@ -1,22 +1,9 @@
 import { z } from 'zod';
-import { pageQuery } from '../common/paging/page-query';
-import {
-    baseViewOf,
-    templateEnabledFilter,
-    templateScopeFilter,
-    templateFormShape,
-    templateSearchFilter,
-    type TemplateView
-} from '../templates/template-form';
-import type { PlatformView } from '../templates/template.service';
-import { SORT_FIELDS, type PolicyTemplate } from './policy-template.schema';
+import { templateFormShape } from '../templates/template-form';
+import type { CmTemplate, CmTemplateBody } from '../contract-manager/contract-manager.client';
 
 /** The policy is kept as it is sent, so it has a size of its own. */
 export const MAX_POLICY_CHARS = 100_000;
-
-/** The uses a predefined policy can be meant for: where the portal asks for an ODRL policy. */
-export const POLICY_USES = ['api', 'dataset', 'authorization', 'dsp-access', 'dsp-contract'] as const;
-export type PolicyUse = (typeof POLICY_USES)[number];
 
 /**
  * An ODRL policy: a JSON object that is kept as it was sent. That is the one thing asked of it; what a use needs of a policy (a permission, no
@@ -92,7 +79,7 @@ export const tokensOf = (text: string): string[] => [
     ...new Set([...text.matchAll(/\{\{([^{}]*)\}\}/g)].map((token) => token[1] ?? ''))
 ];
 
-/** What is sent to make or to replace a template: the same, since a template is replaced whole. `appliesTo` left out or empty means all the uses. */
+/** What is sent to make or to replace a template: the same, since a template is replaced whole. */
 export const policyTemplateForm = z
     .object({
         ...templateFormShape,
@@ -104,11 +91,7 @@ export const policyTemplateForm = z
             .max(1000)
             .optional()
             .transform((text) => text || undefined),
-        placeholders: z.array(placeholder).max(50).default([]),
-        appliesTo: z
-            .array(z.enum(POLICY_USES))
-            .default([])
-            .transform((uses) => POLICY_USES.filter((use) => uses.includes(use)))
+        placeholders: z.array(placeholder).max(50).default([])
     })
     .superRefine((form, ctx) => {
         // A template never reaches a user with an input that does nothing, or with a token left in the policy
@@ -151,37 +134,52 @@ export const policyTemplateForm = z
 
 export type PolicyTemplateForm = z.infer<typeof policyTemplateForm>;
 
-/** What the list is asked with: the query of every paginated list, plus the search by name. */
-export const policyTemplateListQuery = pageQuery({
-    sortFields: SORT_FIELDS,
-    defaultSort: '-updatedAt',
-    filters: { ...templateSearchFilter, ...templateEnabledFilter, ...templateScopeFilter }
+/**
+ * `local=true` asks for what this contract manager's own PAP has, not the one of the remote contract management of the organisation: it is
+ * for what the marketplace itself serves, like the datasets of a file. The remote is never taken from the request, only dropped.
+ */
+export const localQuery = z.object({
+    local: z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((value) => value === 'true')
 });
 
+/** What the list is asked with: `limit` and `offset`. What else the portal sends (a sort, a search) is ignored: the contract manager has none. */
+export const policyTemplateListQuery = localQuery.extend({
+    limit: z.coerce.number().int().min(1).max(200).default(20),
+    offset: z.coerce.number().int().min(0).default(0)
+});
 export type PolicyTemplateListQuery = z.infer<typeof policyTemplateListQuery>;
 
-/** What the portal is given: never who owns it, but whose it is (`scope`), whether the caller can change it and whether it is switched on. */
-export interface PolicyTemplateView extends TemplateView, PlatformView {
+/** What the portal is given: the template as the contract manager has it. Nobody owns it, so `editable` is whether the caller may change it. */
+export interface PolicyTemplateView {
+    id: string;
+    name: string;
+    description?: string;
     odrl: Record<string, unknown>;
     naturalLanguage?: string;
     placeholders: Placeholder[];
-    appliesTo: PolicyUse[];
+    editable: boolean;
 }
 
-/** What of a form is kept, as the record keeps it (the policy as the text that was sent). */
-export const contentOf = (form: PolicyTemplateForm): Partial<PolicyTemplate> => ({
-    policyJson: JSON.stringify(form.odrl),
-    placeholders: form.placeholders,
-    // Empty when there is none, so that replacing a template without it takes the old one away
-    naturalLanguage: form.naturalLanguage ?? '',
-    appliesTo: form.appliesTo
+/** What the contract manager is sent of a form. */
+export const bodyOf = (form: PolicyTemplateForm): CmTemplateBody => ({
+    name: form.name,
+    ...(form.description === undefined ? {} : { description: form.description }),
+    odrl: form.odrl,
+    ...(form.naturalLanguage === undefined ? {} : { naturalLanguage: form.naturalLanguage }),
+    placeholders: form.placeholders
 });
 
-/** The view of what a template holds: the service adds what is of the caller and of the platform (`PlatformView`). */
-export const viewOf = (kept: PolicyTemplate): Omit<PolicyTemplateView, keyof PlatformView> => ({
-    ...baseViewOf(kept),
-    odrl: JSON.parse(kept.policyJson) as Record<string, unknown>,
-    ...(kept.naturalLanguage ? { naturalLanguage: kept.naturalLanguage } : {}),
-    placeholders: (kept.placeholders ?? []) as Placeholder[],
-    appliesTo: (kept.appliesTo ?? []) as PolicyUse[]
+export const viewOf = (found: CmTemplate, editable: boolean): PolicyTemplateView => ({
+    id: found.id,
+    name: found.name,
+    ...(found.description === undefined || found.description === '' ? {} : { description: found.description }),
+    odrl: found.odrl,
+    ...(found.naturalLanguage === undefined || found.naturalLanguage === ''
+        ? {}
+        : { naturalLanguage: found.naturalLanguage }),
+    placeholders: found.placeholders as Placeholder[],
+    editable
 });

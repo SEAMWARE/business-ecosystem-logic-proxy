@@ -517,6 +517,53 @@ describe('changing a product spec', () => {
         });
     });
 
+    describe('the access policy and the credentials configuration', () => {
+        const policy = (rightOperand: string) => ({
+            'odrl:uid': 'u1',
+            'odrl:permission': { 'odrl:constraint': { 'odrl:rightOperand': rightOperand, '@type': 'odrl:Constraint' } }
+        });
+        const chars = (rightOperand: string, config = { credentialsType: 'Op' }) => [
+            {
+                id: 'ch-p',
+                name: 'authorizationPolicy',
+                valueType: 'authorizationPolicy',
+                productSpecCharacteristicValue: [{ isDefault: true, value: [policy(rightOperand)] }]
+            },
+            {
+                id: 'ch-c',
+                name: 'Credentials',
+                valueType: 'credentialsConfiguration',
+                productSpecCharacteristicValue: [{ isDefault: true, value: config }]
+            }
+        ];
+        const store = (status: string) => {
+            stored['productSpecification']!['ps-lock'] = product({
+                id: 'ps-lock',
+                lifecycleStatus: status,
+                productSpecCharacteristic: chars('OPERATOR')
+            });
+        };
+        it('can be changed while the product is active', async () => {
+            store('Active');
+            expect((await patch({ productSpecCharacteristic: chars('ADMIN') }, 'ps-lock')).status).toBe(200);
+        });
+        it('are refused a change once the product is launched', async () => {
+            store('Launched');
+            const response = await patch({ productSpecCharacteristic: chars('ADMIN') }, 'ps-lock');
+            expect(response.status).toBe(422);
+            expect(await message(response)).toBe(
+                'The access policy and the credentials configuration can only be changed in active product specifications'
+            );
+            expect(
+                (await patch({ productSpecCharacteristic: chars('OPERATOR', { credentialsType: 'Other' }) }, 'ps-lock'))
+                    .status
+            ).toBe(422);
+        });
+        it('are accepted as they are in a launched product, so that it can still be saved for the rest', async () => {
+            store('Launched');
+            expect((await patch({ productSpecCharacteristic: chars('OPERATOR') }, 'ps-lock')).status).toBe(200);
+        });
+    });
     describe('the charging backend', () => {
         it('checks what the product would be, before the change, and is told of it after', async () => {
             const response = await patch({ description: 'x' });
