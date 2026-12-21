@@ -21,7 +21,7 @@ export class GuestTokens {
     ) {}
 
     /** The dashboards the user can see, in the order they are configured. */
-    async dashboardsFor(user: UpstreamUser): Promise<{ dashboardId: string, label: string }[]> {
+    async dashboardsFor(user: UpstreamUser): Promise<{ dashboardId: string; label: string }[]> {
         const current = await this.settings.current();
         if (!current.analyticsEnabled) {
             throw new ForbiddenError('Analytics is disabled');
@@ -31,7 +31,7 @@ export class GuestTokens {
             .map(({ dashboardId, label }) => ({ dashboardId, label }));
     }
 
-    async create(user: UpstreamUser, dashboardId: string): Promise<{ dashboardId: string, token: string }> {
+    async create(user: UpstreamUser, dashboardId: string): Promise<{ dashboardId: string; token: string }> {
         const current = await this.settings.current();
         if (!current.analyticsEnabled) {
             throw new ForbiddenError('Analytics is disabled');

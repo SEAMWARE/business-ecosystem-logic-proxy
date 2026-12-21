@@ -16,7 +16,13 @@ const hasControlCharacter = (value: string): boolean => {
 
 /** A name that cannot take a file out of the folder it is put in. */
 const isSafeName = (name: string): boolean =>
-    name.length > 0 && name.length <= 255 && !name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..' && !hasControlCharacter(name);
+    name.length > 0 &&
+    name.length <= 255 &&
+    !name.includes('/') &&
+    !name.includes('\\') &&
+    name !== '.' &&
+    name !== '..' &&
+    !hasControlCharacter(name);
 
 /**
  * The upload of a file as the portal makes it, `{ content: { name, data }, contentType, isPublic }` with the file in base64, as
@@ -25,7 +31,13 @@ const isSafeName = (name: string): boolean =>
 export const checkedFileUpload = (body: string): string => {
     const upload: unknown = JSON.parse(body);
     const content = isRecord(upload) ? upload['content'] : undefined;
-    if (!isRecord(upload) || !isRecord(content) || typeof content['name'] !== 'string' || typeof content['data'] !== 'string' || typeof upload['contentType'] !== 'string') {
+    if (
+        !isRecord(upload) ||
+        !isRecord(content) ||
+        typeof content['name'] !== 'string' ||
+        typeof content['data'] !== 'string' ||
+        typeof upload['contentType'] !== 'string'
+    ) {
         throw new DomainError('Invalid body', 400);
     }
     if (upload['isPublic'] !== undefined && typeof upload['isPublic'] !== 'boolean') {

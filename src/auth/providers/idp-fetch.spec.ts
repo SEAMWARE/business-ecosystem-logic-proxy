@@ -71,7 +71,9 @@ describe('idpFetch', () => {
         await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
         try {
             const slowPort = (slow.address() as { port: number }).port;
-            await expect(idpFetch(`http://127.0.0.1:${slowPort}/token`, { signal: AbortSignal.timeout(100) })).rejects.toThrow();
+            await expect(
+                idpFetch(`http://127.0.0.1:${slowPort}/token`, { signal: AbortSignal.timeout(100) })
+            ).rejects.toThrow();
             expect(upstreamCall.mock.calls[0]?.[2]).toBe('timeout');
         } finally {
             slow.closeAllConnections();

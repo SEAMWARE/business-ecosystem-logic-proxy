@@ -332,7 +332,10 @@ export const ConfigSchema = z
                 .array(
                     z.object({
                         label: z.string().trim().min(1),
-                        dashboardId: z.string().trim().regex(DASHBOARD_ID, 'has characters that an id of a dashboard does not have'),
+                        dashboardId: z
+                            .string()
+                            .trim()
+                            .regex(DASHBOARD_ID, 'has characters that an id of a dashboard does not have'),
                         roles: z.array(z.enum(DASHBOARD_ROLES)).min(1)
                     })
                 )
@@ -364,14 +367,18 @@ export const ConfigSchema = z
             enabled: booleanLike,
             // The credential configurations that the platform ships, by key; the same rules as the predefined policies' (checked at start-up
             // by `CredentialConfigDefaultsService`). A configuration is read by every user: nothing secret goes in it
-            defaults: z.record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown()).default({})
+            defaults: z
+                .record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown())
+                .default({})
         }),
         policyTemplates: z.object({
             enabled: booleanLike,
             // The predefined policies that the platform ships, by key. What each one is checked as at start-up (`PolicyTemplateDefaultsService`); here
             // only the key, so that a layer of the configuration can add one or override a field of one (objects are merged key by key). `null`, or
             // `enabled: false`, takes one away
-            defaults: z.record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown()).default({})
+            defaults: z
+                .record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown())
+                .default({})
         }),
         blueprints: z.object({ enabled: booleanLike }),
         software: z.object({ enabled: booleanLike }),

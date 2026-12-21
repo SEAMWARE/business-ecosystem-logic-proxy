@@ -12,13 +12,29 @@ const ACCOUNT = {
     contact: [
         {
             contactMedium: [
-                { mediumType: 'Email', preferred: true, characteristic: { contactType: 'Email', emailAddress: 'ana@example.org', extra: 1 } },
+                {
+                    mediumType: 'Email',
+                    preferred: true,
+                    characteristic: { contactType: 'Email', emailAddress: 'ana@example.org', extra: 1 }
+                },
                 {
                     mediumType: 'PostalAddress',
                     preferred: true,
-                    characteristic: { contactType: 'PostalAddress', street1: 'Calle 1', city: 'Madrid', stateOrProvince: 'Madrid', postCode: '28001', country: 'ES', geo: 'x' }
+                    characteristic: {
+                        contactType: 'PostalAddress',
+                        street1: 'Calle 1',
+                        city: 'Madrid',
+                        stateOrProvince: 'Madrid',
+                        postCode: '28001',
+                        country: 'ES',
+                        geo: 'x'
+                    }
                 },
-                { mediumType: 'TelephoneNumber', preferred: true, characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' } }
+                {
+                    mediumType: 'TelephoneNumber',
+                    preferred: true,
+                    characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' }
+                }
             ]
         }
     ]
@@ -33,12 +49,25 @@ describe('sellerView', () => {
             contact: [
                 {
                     contactMedium: [
-                        { mediumType: 'Email', characteristic: { contactType: 'Email', emailAddress: 'ana@example.org' } },
+                        {
+                            mediumType: 'Email',
+                            characteristic: { contactType: 'Email', emailAddress: 'ana@example.org' }
+                        },
                         {
                             mediumType: 'PostalAddress',
-                            characteristic: { contactType: 'PostalAddress', street1: 'Calle 1', city: 'Madrid', stateOrProvince: 'Madrid', postCode: '28001', country: 'ES' }
+                            characteristic: {
+                                contactType: 'PostalAddress',
+                                street1: 'Calle 1',
+                                city: 'Madrid',
+                                stateOrProvince: 'Madrid',
+                                postCode: '28001',
+                                country: 'ES'
+                            }
                         },
-                        { mediumType: 'TelephoneNumber', characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' } }
+                        {
+                            mediumType: 'TelephoneNumber',
+                            characteristic: { contactType: 'Mobile', phoneNumber: '+34600111222' }
+                        }
                     ]
                 }
             ]
@@ -51,8 +80,22 @@ describe('sellerView', () => {
     });
 
     it('drops the media it does not know and the ones that are not objects', () => {
-        const view = sellerView({ id: 'a', contact: [{ contactMedium: [{ mediumType: 'Fax', characteristic: { number: '1' } }, 'x', null, { mediumType: 'Email', characteristic: { emailAddress: 'a@b.c' } }] }] });
-        expect(view['contact']).toEqual([{ contactMedium: [{ mediumType: 'Email', characteristic: { emailAddress: 'a@b.c' } }] }]);
+        const view = sellerView({
+            id: 'a',
+            contact: [
+                {
+                    contactMedium: [
+                        { mediumType: 'Fax', characteristic: { number: '1' } },
+                        'x',
+                        null,
+                        { mediumType: 'Email', characteristic: { emailAddress: 'a@b.c' } }
+                    ]
+                }
+            ]
+        });
+        expect(view['contact']).toEqual([
+            { contactMedium: [{ mediumType: 'Email', characteristic: { emailAddress: 'a@b.c' } }] }
+        ]);
     });
 
     it('gives an empty contact list when the account has none or it is malformed', () => {

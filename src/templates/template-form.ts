@@ -23,7 +23,7 @@ export interface TemplateForm {
 
 /** What the list of any kind is asked with. */
 export interface TemplateListQuery<SortField extends string = string> {
-    sort: { field: SortField, direction: 'asc' | 'desc' };
+    sort: { field: SortField; direction: 'asc' | 'desc' };
     offset: number;
     limit: number;
     /** Keeps only the templates whose name has this text, without regard to case. */

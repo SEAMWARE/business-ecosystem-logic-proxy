@@ -118,7 +118,7 @@ export class SoftwareSpecifications extends Specifications {
     protected override prepareUpdate(
         current: Record<string, unknown>,
         changes: Record<string, unknown>
-    ): { changes: Record<string, unknown>, after?: (req: Request) => Promise<void> } {
+    ): { changes: Record<string, unknown>; after?: (req: Request) => Promise<void> } {
         const packageId = supportPackageOf(current);
         if (
             current['@type'] !== 'SoftwareSpecification' ||

@@ -20,7 +20,11 @@ class Routes {
 const setup = (user?: object) => {
     const authenticate = vi.fn().mockResolvedValue(user);
     const assign = vi.fn();
-    const guard = new AuthGuard(new Reflector(), { authenticate } as unknown as RequestAuthenticator, { assign } as unknown as PinoLogger);
+    const guard = new AuthGuard(
+        new Reflector(),
+        { authenticate } as unknown as RequestAuthenticator,
+        { assign } as unknown as PinoLogger
+    );
     const request: { user?: object } = {};
     const run = (handler: keyof Routes): Promise<boolean> =>
         guard.canActivate({

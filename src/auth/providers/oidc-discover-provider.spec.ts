@@ -8,7 +8,12 @@ const ISSUER = 'https://idp.example.org/realms/dome';
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwks = { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1', use: 'sig' }] };
 const sign = (claims: object, options: jwt.SignOptions = {}): string =>
-    jwt.sign({ iss: ISSUER, ...claims }, privateKey.export({ type: 'pkcs8', format: 'pem' }), { algorithm: 'RS256', keyid: 'k1', expiresIn: 600, ...options });
+    jwt.sign({ iss: ISSUER, ...claims }, privateKey.export({ type: 'pkcs8', format: 'pem' }), {
+        algorithm: 'RS256',
+        keyid: 'k1',
+        expiresIn: 600,
+        ...options
+    });
 
 interface Call {
     url: string;
@@ -21,12 +26,24 @@ const idp = (answers: { token?: object; document?: object; status?: number } = {
     const fetcher = (async (url: string, init: RequestInit) => {
         calls.push({ url, init });
         if (url.endsWith('/.well-known/openid-configuration')) {
-            return new Response(JSON.stringify(answers.document ?? { issuer: ISSUER, jwks_uri: `${ISSUER}/certs`, token_endpoint: `${ISSUER}/token` }), { status: answers.status ?? 200 });
+            return new Response(
+                JSON.stringify(
+                    answers.document ?? {
+                        issuer: ISSUER,
+                        jwks_uri: `${ISSUER}/certs`,
+                        token_endpoint: `${ISSUER}/token`
+                    }
+                ),
+                { status: answers.status ?? 200 }
+            );
         }
         if (url === `${ISSUER}/certs`) {
             return new Response(JSON.stringify(jwks), { status: 200 });
         }
-        return new Response(JSON.stringify(answers.token ?? { access_token: 'a2', refresh_token: 'r2', expires_in: 300 }), { status: 200 });
+        return new Response(
+            JSON.stringify(answers.token ?? { access_token: 'a2', refresh_token: 'r2', expires_in: 300 }),
+            { status: 200 }
+        );
     }) as unknown as typeof fetch;
     return { calls, fetcher };
 };
@@ -49,7 +66,9 @@ describe('OidcDiscoverProvider: who a token belongs to', () => {
     it('finds the keys through the discovery document of the issuer, and takes the user from the token', async () => {
         const server = idp();
 
-        const claims = await provider(server).claimsOf(sign({ sub: 'u1', preferred_username: 'ana', name: 'Ana López', email: 'ana@example.org' }));
+        const claims = await provider(server).claimsOf(
+            sign({ sub: 'u1', preferred_username: 'ana', name: 'Ana López', email: 'ana@example.org' })
+        );
 
         expect(server.calls[0]?.url).toBe(`${ISSUER}/.well-known/openid-configuration`);
         expect(claims).toMatchObject({ id: 'u1', username: 'ana', displayName: 'Ana López', email: 'ana@example.org' });
@@ -74,24 +93,36 @@ describe('OidcDiscoverProvider: who a token belongs to', () => {
 
         const working = idp();
         const second = provider(working);
-        await Promise.all([second.claimsOf(sign({ sub: 'u1' })), second.claimsOf(sign({ sub: 'u2' })), second.claimsOf(sign({ sub: 'u3' }))]);
+        await Promise.all([
+            second.claimsOf(sign({ sub: 'u1' })),
+            second.claimsOf(sign({ sub: 'u2' })),
+            second.claimsOf(sign({ sub: 'u3' }))
+        ]);
         expect(working.calls.filter((call) => call.url.endsWith('openid-configuration'))).toHaveLength(1);
     });
 
     it('takes the roles of the token, as names or as objects, and the seller role when it has none, or the default one', async () => {
         const server = idp();
 
-        expect((await provider(server).claimsOf(sign({ sub: 'u1', roles: ['admin', { id: 'r2', name: 'seller' }] }))).roles).toEqual([
+        expect(
+            (await provider(server).claimsOf(sign({ sub: 'u1', roles: ['admin', { id: 'r2', name: 'seller' }] }))).roles
+        ).toEqual([
             { id: 'admin', name: 'admin' },
             { id: 'r2', name: 'seller' }
         ]);
-        expect((await provider(server).claimsOf(sign({ sub: 'u1' }))).roles).toEqual([{ id: 'Seller', name: 'Seller' }]);
-        expect((await provider(server, { defaultRole: 'Buyer' }).claimsOf(sign({ sub: 'u1' }))).roles).toEqual([{ id: 'Buyer', name: 'Buyer' }]);
+        expect((await provider(server).claimsOf(sign({ sub: 'u1' }))).roles).toEqual([
+            { id: 'Seller', name: 'Seller' }
+        ]);
+        expect((await provider(server, { defaultRole: 'Buyer' }).claimsOf(sign({ sub: 'u1' }))).roles).toEqual([
+            { id: 'Buyer', name: 'Buyer' }
+        ]);
     });
 
     it('takes the organisations the token names, and none otherwise', async () => {
         const server = idp();
-        const claims = await provider(server).claimsOf(sign({ sub: 'u1', organizations: [{ id: 'org-1', name: 'Acme', roles: [{ name: 'owner' }] }] }));
+        const claims = await provider(server).claimsOf(
+            sign({ sub: 'u1', organizations: [{ id: 'org-1', name: 'Acme', roles: [{ name: 'owner' }] }] })
+        );
 
         expect(claims.organizations).toEqual([{ id: 'org-1', name: 'Acme', roles: [{ id: 'owner', name: 'owner' }] }]);
         expect((await provider(server).claimsOf(sign({ sub: 'u1' }))).organizations).toEqual([]);
@@ -109,14 +140,23 @@ describe('OidcDiscoverProvider: who a token belongs to', () => {
         const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 
         await expect(provider(server).claimsOf(sign({ sub: 'u1' }, { expiresIn: -10 }))).rejects.toBeDefined();
-        await expect(provider(server).claimsOf(sign({ sub: 'u1', iss: 'https://evil.example.org' }))).rejects.toBeDefined();
         await expect(
-            provider(server).claimsOf(jwt.sign({ iss: ISSUER, sub: 'admin' }, other.export({ type: 'pkcs8', format: 'pem' }), { algorithm: 'RS256', keyid: 'k1' }))
+            provider(server).claimsOf(sign({ sub: 'u1', iss: 'https://evil.example.org' }))
+        ).rejects.toBeDefined();
+        await expect(
+            provider(server).claimsOf(
+                jwt.sign({ iss: ISSUER, sub: 'admin' }, other.export({ type: 'pkcs8', format: 'pem' }), {
+                    algorithm: 'RS256',
+                    keyid: 'k1'
+                })
+            )
         ).rejects.toBeDefined();
     });
 
     it('refuses a discovery document that lacks what it needs', async () => {
-        await expect(provider(idp({ document: { issuer: ISSUER } })).claimsOf(sign({ sub: 'u1' }))).rejects.toBeInstanceOf(IdpError);
+        await expect(
+            provider(idp({ document: { issuer: ISSUER } })).claimsOf(sign({ sub: 'u1' }))
+        ).rejects.toBeInstanceOf(IdpError);
     });
 });
 
@@ -132,7 +172,9 @@ describe('OidcDiscoverProvider: the audience', () => {
         const checking = provider(server, { audience: 'bae' });
 
         await expect(checking.claimsOf(sign({ sub: 'u1', aud: 'bae' }))).resolves.toMatchObject({ id: 'u1' });
-        await expect(checking.claimsOf(sign({ sub: 'u1', aud: ['other', 'bae'] }))).resolves.toMatchObject({ id: 'u1' });
+        await expect(checking.claimsOf(sign({ sub: 'u1', aud: ['other', 'bae'] }))).resolves.toMatchObject({
+            id: 'u1'
+        });
         await expect(checking.claimsOf(sign({ sub: 'u1', aud: 'another-client' }))).rejects.toBeDefined();
         await expect(checking.claimsOf(sign({ sub: 'u1' }))).rejects.toBeDefined();
     });
@@ -145,8 +187,13 @@ describe('OidcDiscoverProvider: refreshing', () => {
         const tokens = await provider(server).refresh('r1');
 
         const call = server.calls.find((entry) => entry.url === `${ISSUER}/token`);
-        expect((call?.init.headers as Record<string, string> | undefined)?.['authorization']).toBe(`Basic ${Buffer.from('bae:client%20secret').toString('base64')}`);
-        expect(Object.fromEntries(call?.init.body as URLSearchParams)).toEqual({ grant_type: 'refresh_token', refresh_token: 'r1' });
+        expect((call?.init.headers as Record<string, string> | undefined)?.['authorization']).toBe(
+            `Basic ${Buffer.from('bae:client%20secret').toString('base64')}`
+        );
+        expect(Object.fromEntries(call?.init.body as URLSearchParams)).toEqual({
+            grant_type: 'refresh_token',
+            refresh_token: 'r1'
+        });
         expect(tokens).toMatchObject({ accessToken: 'a2', refreshToken: 'r2' });
     });
 
@@ -157,19 +204,33 @@ describe('OidcDiscoverProvider: refreshing', () => {
 
         const call = server.calls.find((entry) => entry.url === `${ISSUER}/token`);
         expect((call?.init.headers as Record<string, string> | undefined)?.['authorization']).toBeUndefined();
-        expect(Object.fromEntries(call?.init.body as URLSearchParams)).toMatchObject({ client_id: 'bae', client_secret: 'client secret' });
+        expect(Object.fromEntries(call?.init.body as URLSearchParams)).toMatchObject({
+            client_id: 'bae',
+            client_secret: 'client secret'
+        });
     });
 
     it('rejects an answer without an access token', async () => {
-        await expect(provider(idp({ token: { error: 'invalid_grant' } })).refresh('used')).rejects.toBeInstanceOf(IdpError);
+        await expect(provider(idp({ token: { error: 'invalid_grant' } })).refresh('used')).rejects.toBeInstanceOf(
+            IdpError
+        );
     });
 });
 
 describe('OidcDiscoverProvider: the claims of a login', () => {
     it('are read like the ones of a token', () => {
-        const claims = provider(idp()).claimsFromIdToken({ sub: 'u1', preferred_username: 'ana', email: 'ana@example.org' });
+        const claims = provider(idp()).claimsFromIdToken({
+            sub: 'u1',
+            preferred_username: 'ana',
+            email: 'ana@example.org'
+        });
 
-        expect(claims).toMatchObject({ id: 'u1', username: 'ana', email: 'ana@example.org', roles: [{ name: 'Seller' }] });
+        expect(claims).toMatchObject({
+            id: 'u1',
+            username: 'ana',
+            email: 'ana@example.org',
+            roles: [{ name: 'Seller' }]
+        });
     });
 });
 
@@ -187,7 +248,13 @@ describe('OidcDiscoverProvider: a token that carries a credential', () => {
             credentialSubject: {
                 mandate: {
                     mandator: { organizationIdentifier: 'VATES-1', organization: 'Acme', country: 'ES' },
-                    mandatee: { id: 'did:key:ana', email: 'ana@acme.org', first_name: 'Ana', last_name: 'López', ...mandatee },
+                    mandatee: {
+                        id: 'did:key:ana',
+                        email: 'ana@acme.org',
+                        first_name: 'Ana',
+                        last_name: 'López',
+                        ...mandatee
+                    },
                     power: [{ function: 'ProductOffering', action: ['Create', 'Update'] }]
                 }
             }
@@ -213,7 +280,9 @@ describe('OidcDiscoverProvider: a token that carries a credential', () => {
     });
 
     it('is read by its claims when it carries no credential', async () => {
-        const claims = await provider(idp(), { credentialPolicy }).claimsOf(sign({ sub: 'u1', preferred_username: 'ana' }));
+        const claims = await provider(idp(), { credentialPolicy }).claimsOf(
+            sign({ sub: 'u1', preferred_username: 'ana' })
+        );
 
         expect(claims).toMatchObject({ id: 'u1', username: 'ana', organizations: [] });
     });
@@ -231,4 +300,3 @@ describe('OidcDiscoverProvider: a token that carries a credential', () => {
         expect(claims.id).toBe('did:web:verifier.example.org');
     });
 });
-

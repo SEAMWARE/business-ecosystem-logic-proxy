@@ -5,7 +5,9 @@ import { uptimeText, VersionController } from './version.controller';
 
 describe('GET /version', () => {
     it('says the version of the package, the commit of the build and how long it has been up', () => {
-        const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
+        const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as {
+            version: string;
+        };
         process.env['BAE_GIT_HASH'] = 'abc123';
 
         const answer = new VersionController().version();

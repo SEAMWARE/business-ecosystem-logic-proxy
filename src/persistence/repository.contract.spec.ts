@@ -5,7 +5,7 @@ import { InMemoryRepository } from '../testing/in-memory.repository';
 import { MongooseRepository } from './mongoose.repository';
 import type { Repository } from './repository';
 
-type CartItem = { user: string, itemId: string, quantity: number };
+type CartItem = { user: string; itemId: string; quantity: number };
 
 class CartItemRepository extends MongooseRepository<CartItem> {
     constructor(model: Model<CartItem>) {
@@ -256,11 +256,9 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
             const repository = build();
             await seed(repository);
 
-            expect((await repository.find({ user: ['ana', 'bob'] })).map((item) => item.itemId).toSorted(ascending)).toEqual([
-                '1',
-                '2',
-                '4'
-            ]);
+            expect(
+                (await repository.find({ user: ['ana', 'bob'] })).map((item) => item.itemId).toSorted(ascending)
+            ).toEqual(['1', '2', '4']);
             expect(await repository.count({ user: ['ana', 'carol'] })).toBe(3);
             expect(await repository.findOne({ user: ['zed', 'carol'] })).toMatchObject({ itemId: '3' });
             expect(await repository.find({ user: ['ana'] })).toEqual(await repository.find({ user: 'ana' }));
@@ -302,7 +300,9 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
             const repository = build();
             await seed(repository);
 
-            expect((await repository.distinct('quantity', { user: ['ana', 'bob'] })).toSorted(ascending)).toEqual([5, 9]);
+            expect((await repository.distinct('quantity', { user: ['ana', 'bob'] })).toSorted(ascending)).toEqual([
+                5, 9
+            ]);
             expect(await repository.updateOne({ user: ['zed', 'bob'] }, { quantity: 1 })).toBe(true);
             expect(await repository.findOne({ itemId: '2' })).toMatchObject({ quantity: 1 });
             expect(await repository.deleteMany({ user: ['ana', 'carol'] })).toBe(3);

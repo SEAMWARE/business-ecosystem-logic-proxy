@@ -185,11 +185,11 @@ const listed = (query: URLSearchParams): object[] => {
     const price = query.get('productOfferingPrice.id');
     return Object.values(stored['productOffering'] ?? {}).filter((one) => {
         const found = one as {
-            id: string,
-            category?: { id: string }[],
-            relatedParty?: { id: string, role: string }[],
-            bundledProductOffering?: { id: string }[],
-            productOfferingPrice?: { id: string }[]
+            id: string;
+            category?: { id: string }[];
+            relatedParty?: { id: string; role: string }[];
+            bundledProductOffering?: { id: string }[];
+            productOfferingPrice?: { id: string }[];
         };
         return (
             (bundled === null || (found.bundledProductOffering ?? []).some((one) => one.id === bundled)) &&
@@ -368,7 +368,7 @@ describe('creating an offering', () => {
         expect(sent(attached)).toMatchObject({ action: 'post-create', offering: { id: 'o-new' } });
         const body = sent(made);
         expect(
-            (body['relatedParty'] as { id: string, role: string }[]).map((party) => `${party.id}:${party.role}`)
+            (body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)
         ).toEqual(['p-shop:Seller']);
         expect(body['@schemaLocation']).toMatch(/^https:/);
         expect(body['validFor']).toBeTruthy();
@@ -389,7 +389,7 @@ describe('creating an offering', () => {
         expect(response.status).toBe(201);
         const body = sent(writes()[1]);
         expect(
-            (body['relatedParty'] as { id: string, role: string }[]).map((party) => `${party.id}:${party.role}`)
+            (body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)
         ).toEqual(['p-ana:Buyer', 'p-shop:Seller']);
     });
 
@@ -519,7 +519,7 @@ describe('launching with the requirements on', () => {
         featuresOn.add('launchValidation');
         const refused = await patch({ lifecycleStatus: 'Launched' });
         expect(refused.status).toBe(400);
-        const told = (await refused.json()) as { error: string, errors: string[] };
+        const told = (await refused.json()) as { error: string; errors: string[] };
         expect(told.error).toBe('The product offering does not meet the requirements to be launched');
         expect(told.errors).toContain('missingProfilePicture');
         expect(told.errors).toContain('missingComplianceCredential');
@@ -545,7 +545,7 @@ describe('launching with the requirements on', () => {
     const checkLaunch = async (headers: Record<string, string> = AS_SELLER, id = 'o-1') =>
         send('GET', `/offering/${id}/launch`, headers);
     const lacksOf = async (response: Response) =>
-        ((await response.json()) as { canBeLaunched: boolean, errors: string[] }).errors;
+        ((await response.json()) as { canBeLaunched: boolean; errors: string[] }).errors;
 
     it('says every code that applies, and takes a credential that is not signed by the certificate that it brings for what it is', async () => {
         featuresOn.add('launchValidation');
@@ -575,7 +575,7 @@ describe('launching with the requirements on', () => {
         const seller = await checkLaunch();
         expect(seller.status).toBe(200);
         expect(seller.headers.get('cache-control')).toBe('no-store');
-        const told = (await seller.json()) as { canBeLaunched: boolean, errors: string[] };
+        const told = (await seller.json()) as { canBeLaunched: boolean; errors: string[] };
         expect(told.canBeLaunched).toBe(false);
         expect(told.errors).toEqual(expect.arrayContaining(['missingProfilePicture', 'missingSellerOrganization']));
         expect((await checkLaunch(LOGGED_IN)).status).toBe(403);

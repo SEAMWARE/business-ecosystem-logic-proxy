@@ -4,7 +4,15 @@ import { metric } from './metric-events';
 import { MetricsService } from './metrics.service';
 
 const serviceWith = (metrics: object): MetricsService =>
-    new MetricsService({ metrics: { prefix: '', defaultMetrics: false, httpDurationBuckets: [0.1, 1], upstreamDurationBuckets: [0.1, 1], ...metrics } } as unknown as AppConfigService);
+    new MetricsService({
+        metrics: {
+            prefix: '',
+            defaultMetrics: false,
+            httpDurationBuckets: [0.1, 1],
+            upstreamDurationBuckets: [0.1, 1],
+            ...metrics
+        }
+    } as unknown as AppConfigService);
 
 describe('MetricsService', () => {
     it('records a request by method, route template and class of status', async () => {
@@ -12,8 +20,12 @@ describe('MetricsService', () => {
         service.observeHttpRequest('GET', '/catalog/:id', 404, 0.05);
 
         const text = await service.render();
-        expect(text).toContain('http_server_request_duration_seconds_bucket{le="0.1",method="GET",route="/catalog/:id",status_class="4xx"} 1');
-        expect(text).toContain('http_server_request_duration_seconds_count{method="GET",route="/catalog/:id",status_class="4xx"} 1');
+        expect(text).toContain(
+            'http_server_request_duration_seconds_bucket{le="0.1",method="GET",route="/catalog/:id",status_class="4xx"} 1'
+        );
+        expect(text).toContain(
+            'http_server_request_duration_seconds_count{method="GET",route="/catalog/:id",status_class="4xx"} 1'
+        );
     });
 
     it('uses the buckets and the prefix of the configuration', async () => {
@@ -36,7 +48,9 @@ describe('MetricsService', () => {
         const service = serviceWith({});
         service.upstreamCall('charging', 'POST', 'timeout', 0.5);
 
-        expect(await service.render()).toContain('upstream_request_duration_seconds_count{upstream="charging",method="POST",outcome="timeout"} 1');
+        expect(await service.render()).toContain(
+            'upstream_request_duration_seconds_count{upstream="charging",method="POST",outcome="timeout"} 1'
+        );
     });
 
     it('counts what is refused, the logins, the profile cache and the reads of the figures', async () => {

@@ -165,7 +165,7 @@ export const createMainIdentityProvider = (
     auth: AppConfig['auth'],
     dependencies: ProviderDependencies,
     id = 'local'
-): { provider: IdentityProvider, callbackUrl: string } => {
+): { provider: IdentityProvider; callbackUrl: string } => {
     const { vc } = auth;
     if (!vc.enabled) {
         const callbackUrl = auth.idp.callbackUrl;

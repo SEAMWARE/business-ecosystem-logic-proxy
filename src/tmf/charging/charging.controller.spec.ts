@@ -16,7 +16,8 @@ class Root {}
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const CONFIRM = JSON.stringify({ confirm_action: 'accept', reference: 'ref-1', signature: 'abc' });
-const FILE = (data: string) => JSON.stringify({ content: { name: 'a.png', data }, contentType: 'image/png', isPublic: true });
+const FILE = (data: string) =>
+    JSON.stringify({ content: { name: 'a.png', data }, contentType: 'image/png', isPublic: true });
 
 let app: NestExpressApplication;
 let url: string;
@@ -45,44 +46,80 @@ beforeEach(() => {
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 
 describe('POST /charging/api/orderManagement/orders/confirm', () => {
     it('sends the body as it came, with the slash that the backend has, to a visitor who is not logged in', async () => {
-        const res = await call('/charging/api/orderManagement/orders/confirm/', { method: 'POST', headers: JSON_HEADERS, body: CONFIRM });
+        const res = await call('/charging/api/orderManagement/orders/confirm/', {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: CONFIRM
+        });
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ ok: true });
-        expect(upstream.seen).toMatchObject({ method: 'POST', url: '/charging/api/orderManagement/orders/confirm/', body: CONFIRM });
+        expect(upstream.seen).toMatchObject({
+            method: 'POST',
+            url: '/charging/api/orderManagement/orders/confirm/',
+            body: CONFIRM
+        });
         expect(upstream.seen?.headers['x-party-id']).toBeUndefined();
     });
 
     it('sends it as JSON, whatever type the client said', async () => {
-        await call('/charging/api/orderManagement/orders/confirm/', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: CONFIRM });
+        await call('/charging/api/orderManagement/orders/confirm/', {
+            method: 'POST',
+            headers: { 'content-type': 'text/plain' },
+            body: CONFIRM
+        });
         expect(upstream.seen?.headers['content-type']).toBe('application/json');
     });
 
     it('is asked for with the identity of whoever is logged in, and is the same with no slash', async () => {
-        await call('/charging/api/orderManagement/orders/confirm', { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS }, body: CONFIRM });
+        await call('/charging/api/orderManagement/orders/confirm', {
+            method: 'POST',
+            headers: { ...LOGGED_IN, ...JSON_HEADERS },
+            body: CONFIRM
+        });
 
         expect(upstream.seen?.url).toBe('/charging/api/orderManagement/orders/confirm/');
         expect(upstream.seen?.headers).toMatchObject({ 'x-party-id': 'p-ana' });
     });
 
     it.each(['not json', '[]', 'null'])('refuses the body %s', async (body) => {
-        expect((await call('/charging/api/orderManagement/orders/confirm/', { method: 'POST', headers: JSON_HEADERS, body })).status).toBe(400);
+        expect(
+            (
+                await call('/charging/api/orderManagement/orders/confirm/', {
+                    method: 'POST',
+                    headers: JSON_HEADERS,
+                    body
+                })
+            ).status
+        ).toBe(400);
         expect(upstream.seen).toBeUndefined();
     });
 
     it('refuses a body over the limit', async () => {
-        const res = await call('/charging/api/orderManagement/orders/confirm/', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ filler: 'x'.repeat(9000) }) });
+        const res = await call('/charging/api/orderManagement/orders/confirm/', {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify({ filler: 'x'.repeat(9000) })
+        });
         expect(res.status).toBe(413);
         expect(upstream.seen).toBeUndefined();
     });
 
     it('passes on what the backend answers when it is not a success', async () => {
         upstream.answer((res) => upstream.json(res, 400, '{"error":"bad signature"}'));
-        const res = await call('/charging/api/orderManagement/orders/confirm/', { method: 'POST', headers: JSON_HEADERS, body: CONFIRM });
+        const res = await call('/charging/api/orderManagement/orders/confirm/', {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: CONFIRM
+        });
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({ error: 'bad signature' });
     });
@@ -94,25 +131,45 @@ describe('/charging/api/orderManagement/notify/config', () => {
     it('is read and written by an administrator', async () => {
         expect((await call('/charging/api/orderManagement/notify/config', { headers: AS_ADMIN })).status).toBe(200);
         expect(upstream.seen).toMatchObject({ method: 'GET', url: '/charging/api/orderManagement/notify/config' });
-        expect((await call('/charging/api/orderManagement/notify/config', { headers: AS_ADMIN })).headers.get('cache-control')).toBe('private, no-store');
+        expect(
+            (await call('/charging/api/orderManagement/notify/config', { headers: AS_ADMIN })).headers.get(
+                'cache-control'
+            )
+        ).toBe('private, no-store');
 
-        const res = await call('/charging/api/orderManagement/notify/config', { method: 'POST', headers: { ...AS_ADMIN, ...JSON_HEADERS }, body: config });
+        const res = await call('/charging/api/orderManagement/notify/config', {
+            method: 'POST',
+            headers: { ...AS_ADMIN, ...JSON_HEADERS },
+            body: config
+        });
         expect(res.status).toBe(200);
-        expect(upstream.seen).toMatchObject({ method: 'POST', url: '/charging/api/orderManagement/notify/config', body: config });
+        expect(upstream.seen).toMatchObject({
+            method: 'POST',
+            url: '/charging/api/orderManagement/notify/config',
+            body: config
+        });
     });
 
     it.each([
         ['GET', undefined],
         ['POST', config]
     ])('refuses %s to a user who is not an administrator, and the backend is not asked', async (method, body) => {
-        const res = await call('/charging/api/orderManagement/notify/config', { method, headers: { ...LOGGED_IN, ...JSON_HEADERS }, ...(body === undefined ? {} : { body }) });
+        const res = await call('/charging/api/orderManagement/notify/config', {
+            method,
+            headers: { ...LOGGED_IN, ...JSON_HEADERS },
+            ...(body === undefined ? {} : { body })
+        });
         expect(res.status).toBe(403);
         expect(await res.json()).toEqual({ error: 'You are not allowed to access this resource' });
         expect(upstream.seen).toBeUndefined();
     });
 
     it.each(['GET', 'POST'])('is private for %s', async (method) => {
-        const res = await call('/charging/api/orderManagement/notify/config', { method, headers: JSON_HEADERS, ...(method === 'POST' ? { body: config } : {}) });
+        const res = await call('/charging/api/orderManagement/notify/config', {
+            method,
+            headers: JSON_HEADERS,
+            ...(method === 'POST' ? { body: config } : {})
+        });
         expect(res.status).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
@@ -147,12 +204,20 @@ describe('POST /charging/api/assetManagement/assets/uploadJob', () => {
         const res = await upload(body);
 
         expect(res.status).toBe(200);
-        expect(upstream.seen).toMatchObject({ method: 'POST', url: '/charging/api/assetManagement/assets/uploadJob', body });
+        expect(upstream.seen).toMatchObject({
+            method: 'POST',
+            url: '/charging/api/assetManagement/assets/uploadJob',
+            body
+        });
         expect(upstream.seen?.headers).toMatchObject({ 'x-party-id': 'p-ana' });
     });
 
     it('sends on only the fields of an upload', async () => {
-        const body = JSON.stringify({ ...JSON.parse(FILE('QQ==')), owner: 'p-victim', content: { name: 'a.png', data: 'QQ==', path: '../x' } });
+        const body = JSON.stringify({
+            ...JSON.parse(FILE('QQ==')),
+            owner: 'p-victim',
+            content: { name: 'a.png', data: 'QQ==', path: '../x' }
+        });
         expect((await upload(body)).status).toBe(200);
         expect(upstream.seen?.body).toBe(FILE('QQ=='));
     });
@@ -180,7 +245,10 @@ describe('POST /charging/api/assetManagement/assets/uploadJob', () => {
         ['a content that is not an object', { content: 'x', contentType: 'image/png' }],
         ['a name that is not a text', { content: { name: 1, data: 'QQ==' }, contentType: 'image/png' }],
         ['no type', { content: { name: 'a.png', data: 'QQ==' } }],
-        ['isPublic that is not a boolean', { content: { name: 'a.png', data: 'QQ==' }, contentType: 'image/png', isPublic: 'yes' }]
+        [
+            'isPublic that is not a boolean',
+            { content: { name: 'a.png', data: 'QQ==' }, contentType: 'image/png', isPublic: 'yes' }
+        ]
     ])('refuses %s and does not call the backend', async (_name, body) => {
         expect((await upload(JSON.stringify(body))).status).toBe(400);
         expect(upstream.seen).toBeUndefined();
@@ -216,13 +284,21 @@ describe('the body is read after the user is known', () => {
     );
 
     it('refuses a user who is not an administrator before reading a body over the limit', async () => {
-        const res = await call('/charging/api/orderManagement/notify/config', { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS }, body: oversized });
+        const res = await call('/charging/api/orderManagement/notify/config', {
+            method: 'POST',
+            headers: { ...LOGGED_IN, ...JSON_HEADERS },
+            body: oversized
+        });
         expect(res.status).toBe(403);
         expect(upstream.seen).toBeUndefined();
     });
 
     it('still refuses a body over the limit to a user who may send it', async () => {
-        const res = await call('/charging/api/orderManagement/notify/config', { method: 'POST', headers: { ...AS_ADMIN, ...JSON_HEADERS }, body: oversized });
+        const res = await call('/charging/api/orderManagement/notify/config', {
+            method: 'POST',
+            headers: { ...AS_ADMIN, ...JSON_HEADERS },
+            body: oversized
+        });
         expect(res.status).toBe(413);
     });
 });
@@ -236,7 +312,11 @@ describe('the file of an upload as multipart', () => {
     };
 
     it('is sent on as it comes, to a logged in user', async () => {
-        const res = await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, { method: 'POST', headers: LOGGED_IN, body: form() });
+        const res = await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, {
+            method: 'POST',
+            headers: LOGGED_IN,
+            body: form()
+        });
         expect(res.status).toBe(200);
         expect(upstream.seen?.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
         expect(upstream.seen?.body).toContain('hello');
@@ -244,12 +324,22 @@ describe('the file of an upload as multipart', () => {
     });
 
     it('is private', async () => {
-        expect((await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, { method: 'POST', body: form() })).status).toBe(401);
+        expect(
+            (await fetch(`${url}/charging/api/assetManagement/assets/uploadJob`, { method: 'POST', body: form() }))
+                .status
+        ).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
 
     it('is refused with no body at all', async () => {
-        expect((await call('/charging/api/assetManagement/assets/uploadJob', { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS } })).status).toBe(400);
+        expect(
+            (
+                await call('/charging/api/assetManagement/assets/uploadJob', {
+                    method: 'POST',
+                    headers: { ...LOGGED_IN, ...JSON_HEADERS }
+                })
+            ).status
+        ).toBe(400);
         expect(upstream.seen).toBeUndefined();
     });
 });
@@ -287,7 +377,9 @@ describe('the plugins', () => {
         expect(upstream.seen?.headers['transfer-encoding']).toBeUndefined();
         upstream.reset();
         upstream.answer((answer) => upstream.json(answer, 200, '{}'));
-        expect((await fetch(`${url}${TYPES}/installJob`, { method: 'POST', headers: LOGGED_IN, body: data })).status).toBe(403);
+        expect(
+            (await fetch(`${url}${TYPES}/installJob`, { method: 'POST', headers: LOGGED_IN, body: data })).status
+        ).toBe(403);
         expect(upstream.seen).toBeUndefined();
     });
 
@@ -297,7 +389,9 @@ describe('the plugins', () => {
         upstream.reset();
         upstream.answer((answer) => upstream.json(answer, 200, '{}'));
         expect((await call(`${TYPES}/plugin-1`, { method: 'DELETE', headers: LOGGED_IN })).status).toBe(403);
-        expect((await call(`${TYPES}/a%2Fb`, { method: 'DELETE', headers: AS_ADMIN })).status).toBeGreaterThanOrEqual(400);
+        expect((await call(`${TYPES}/a%2Fb`, { method: 'DELETE', headers: AS_ADMIN })).status).toBeGreaterThanOrEqual(
+            400
+        );
         expect(upstream.seen).toBeUndefined();
     });
 
@@ -326,7 +420,11 @@ describe('the rest of /charging', () => {
         ['GET', '/charging/other'],
         ['GET', '/charging']
     ])('%s %s is not found, and the backend is not asked', async (method, path) => {
-        const res = await call(path, { method, headers: { ...AS_ADMIN, ...JSON_HEADERS }, ...(method === 'GET' ? {} : { body: '{"a":1}' }) });
+        const res = await call(path, {
+            method,
+            headers: { ...AS_ADMIN, ...JSON_HEADERS },
+            ...(method === 'GET' ? {} : { body: '{"a":1}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(upstream.seen).toBeUndefined();
@@ -359,7 +457,11 @@ describe('GET /charging/media/assets/:orgId/:img', () => {
         expect(upstream.seen?.headers).toMatchObject({ 'x-party-id': 'p-ana' });
     });
 
-    it.each(['/charging/media/assets/org-1/..', '/charging/media/assets/..%2f..%2fapi/x', '/charging/media/assets/org-1/a%2f..%2fb'])('does not let %s out of the folder', async (path) => {
+    it.each([
+        '/charging/media/assets/org-1/..',
+        '/charging/media/assets/..%2f..%2fapi/x',
+        '/charging/media/assets/org-1/a%2f..%2fb'
+    ])('does not let %s out of the folder', async (path) => {
         expect((await call(path)).status).toBeGreaterThanOrEqual(400);
         expect(upstream.seen).toBeUndefined();
     });

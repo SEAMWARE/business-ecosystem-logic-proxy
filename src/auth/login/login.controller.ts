@@ -52,7 +52,12 @@ export class LoginController {
     /** The main provider is called by its name in the address, as in v11 (`/auth/keycloak/callback`); the others by their id. */
     @Public()
     @Get('auth/:idp/callback')
-    async callback(@Param('idp') idp: string, @Query() query: Record<string, unknown>, @Req() req: Request, @Res() res: Response): Promise<void> {
+    async callback(
+        @Param('idp') idp: string,
+        @Query() query: Record<string, unknown>,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         const id = idp === this.config.auth.idp.provider ? LOCAL_IDP : idp;
         let redirectTo: string;
         try {
@@ -66,7 +71,9 @@ export class LoginController {
         }
         // A new session for the user who has logged in, so that nobody who knew the previous one gets in with it
         const { accessToken } = req.session;
-        await new Promise<void>((resolve, reject) => req.session.regenerate((error: unknown) => (error ? reject(error as Error) : resolve())));
+        await new Promise<void>((resolve, reject) =>
+            req.session.regenerate((error: unknown) => (error ? reject(error as Error) : resolve()))
+        );
         req.session.accessToken = accessToken as string;
         res.redirect(redirectTo);
     }
@@ -75,7 +82,9 @@ export class LoginController {
     @All('logOut')
     async logout(@Req() req: Request, @Res() res: Response): Promise<void> {
         await this.login.end(req.session);
-        await new Promise<void>((resolve, reject) => req.session.destroy((error: unknown) => (error ? reject(error as Error) : resolve())));
+        await new Promise<void>((resolve, reject) =>
+            req.session.destroy((error: unknown) => (error ? reject(error as Error) : resolve()))
+        );
         res.redirect('/');
     }
 

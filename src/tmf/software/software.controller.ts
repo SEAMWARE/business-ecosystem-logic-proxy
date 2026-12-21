@@ -27,7 +27,12 @@ const SPECIFICATIONS: SpecificationApi = {
     upstream: 'tmforum.software',
     collection: 'resourceSpecification',
     noun: 'Resource spec',
-    dependents: { upstream: 'tmforum.software', path: '/resource', field: 'resourceSpecification.id', noun: 'resources' },
+    dependents: {
+        upstream: 'tmforum.software',
+        path: '/resource',
+        field: 'resourceSpecification.id',
+        noun: 'resources'
+    },
     messages: {
         ...MESSAGES,
         retireInUse: (inUse) =>
@@ -63,7 +68,15 @@ export class SoftwareController {
         schemas: DeploymentSchemas,
         defaults: CatalogDefaults
     ) {
-        this.specifications = new SoftwareSpecifications(proxy, owned, config, sellers, SPECIFICATIONS, schemas, defaults);
+        this.specifications = new SoftwareSpecifications(
+            proxy,
+            owned,
+            config,
+            sellers,
+            SPECIFICATIONS,
+            schemas,
+            defaults
+        );
         this.packages = new SoftwareSpecifications(proxy, owned, config, sellers, PACKAGES, schemas, defaults);
     }
 
@@ -84,7 +97,12 @@ export class SoftwareController {
     }
 
     @Patch('resourceSpecification/:id')
-    update(@Param('id', ResourceIdPipe) id: string, @Body(JsonBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    update(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.specifications.update(req, res, id, body);
     }
 
@@ -109,7 +127,12 @@ export class SoftwareController {
     }
 
     @Patch('resource/:id')
-    updatePackage(@Param('id', ResourceIdPipe) id: string, @Body(JsonBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    updatePackage(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.packages.update(req, res, id, body);
     }
 

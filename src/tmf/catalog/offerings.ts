@@ -108,7 +108,7 @@ export class Offerings {
         private readonly search: MarketplaceSearch
     ) {}
 
-    private get roles(): { seller: string, customer: string } {
+    private get roles(): { seller: string; customer: string } {
         return this.config.auth.roles;
     }
 
@@ -726,7 +726,7 @@ export class Offerings {
      * What stops an offering from being launched, which the portal asks for before it offers the launch. Only its seller is told: what
      * an offering lacks (its credential, the state of its seller) is nobody else's to know. When the requirements are off nothing stops it.
      */
-    async launchCheck(req: Request, id: string): Promise<{ canBeLaunched: boolean, errors: readonly string[] }> {
+    async launchCheck(req: Request, id: string): Promise<{ canBeLaunched: boolean; errors: readonly string[] }> {
         const partyId = callerParty(req, 'The user making the request is not the owner of the accessed resource');
         const offering = await this.readOne(req, id);
         await this.assertOwner(req, offering, partyId);

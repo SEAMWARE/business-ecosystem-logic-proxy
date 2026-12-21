@@ -18,7 +18,7 @@ const run = (middleware: ReturnType<typeof createSessionMiddleware>, req: Record
         end: () => undefined,
         writeHead: () => undefined
     };
-    return new Promise<{ req: Request, headers: Record<string, unknown> }>((resolve, reject) => {
+    return new Promise<{ req: Request; headers: Record<string, unknown> }>((resolve, reject) => {
         const request = { headers: {}, url: '/', originalUrl: '/', connection: {}, ...req } as unknown as Request;
         middleware(request, res as unknown as Response, (err?: unknown) =>
             err ? reject(err as Error) : resolve({ req: request, headers })

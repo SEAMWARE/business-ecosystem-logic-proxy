@@ -7,7 +7,11 @@ export interface SearchFilters extends Record<string, unknown> {
     filters: unknown[];
 }
 
-export const defaultSearchFilters = (): SearchFilters => ({ primaryCategoriesMode: 'catalogFirstLevel', primaryRootName: '', filters: [] });
+export const defaultSearchFilters = (): SearchFilters => ({
+    primaryCategoriesMode: 'catalogFirstLevel',
+    primaryRootName: '',
+    filters: []
+});
 
 /**
  * The filters of the search as the administrator saved them, for the portal. The ones that take their values from the children of a root
@@ -18,14 +22,22 @@ export const searchFiltersFrom = (stored: unknown): SearchFilters => {
         return defaultSearchFilters();
     }
     const filters = Array.isArray(stored['filters'])
-        ? (stored['filters'] as unknown[]).map((filter) => (isRecord(filter) && filter['source'] === 'categoryRoot' && !Object.hasOwn(filter, 'offerFormPlacement') ? { ...filter, offerFormPlacement: 'none' } : filter))
+        ? (stored['filters'] as unknown[]).map((filter) =>
+              isRecord(filter) && filter['source'] === 'categoryRoot' && !Object.hasOwn(filter, 'offerFormPlacement')
+                  ? { ...filter, offerFormPlacement: 'none' }
+                  : filter
+          )
         : stored['filters'];
     return { ...stored, ...(filters === undefined ? {} : { filters }) } as SearchFilters;
 };
 
 const PLACEMENTS = ['none', 'generalInfo', 'categorySection'];
 
-const validateOption = (option: unknown, at: string, errors: string[]): { name: string; label?: string } | undefined => {
+const validateOption = (
+    option: unknown,
+    at: string,
+    errors: string[]
+): { name: string; label?: string } | undefined => {
     if (!isRecord(option)) {
         errors.push(`${at} must be an object`);
         return undefined;
@@ -42,7 +54,9 @@ const validateOption = (option: unknown, at: string, errors: string[]): { name: 
     if ('label' in option && typeof option['label'] !== 'string') {
         errors.push(`${at}.label must be a string`);
     }
-    return name === undefined ? undefined : { name, ...(typeof option['label'] === 'string' ? { label: option['label'] } : {}) };
+    return name === undefined
+        ? undefined
+        : { name, ...(typeof option['label'] === 'string' ? { label: option['label'] } : {}) };
 };
 
 const validateFilter = (filter: unknown, index: number, errors: string[]): Record<string, unknown> | undefined => {
@@ -74,7 +88,11 @@ const validateFilter = (filter: unknown, index: number, errors: string[]): Recor
         if ('children' in filter && !Array.isArray(filter['children'])) {
             errors.push(`${at}.children must be an array`);
         } else if (Array.isArray(filter['children'])) {
-            children = filter['children'].map((option: unknown, position: number) => validateOption(option, `${at}.children[${position}]`, errors)).filter((option) => option !== undefined);
+            children = filter['children']
+                .map((option: unknown, position: number) =>
+                    validateOption(option, `${at}.children[${position}]`, errors)
+                )
+                .filter((option) => option !== undefined);
         }
     } else if (source === 'categoryRoot') {
         rootName = nonEmpty(filter['rootName']);
@@ -128,9 +146,13 @@ export const validateSearchFilters = (body: Record<string, unknown>): Validated<
     if (primaryRootName === undefined) {
         errors.push('primaryRootName must be non-empty when primaryCategoriesMode is rooted');
     }
-    const filters = (body['filters'] as unknown[]).map((filter, index) => validateFilter(filter, index, errors)).filter((filter) => filter !== undefined);
+    const filters = (body['filters'] as unknown[])
+        .map((filter, index) => validateFilter(filter, index, errors))
+        .filter((filter) => filter !== undefined);
     if (filters.filter((filter) => filter['offerFormPlacement'] === 'generalInfo').length > 1) {
         errors.push('Only one filter may use offerFormPlacement generalInfo');
     }
-    return errors.length > 0 || primaryRootName === undefined ? { errors } : { errors: [], value: { primaryCategoriesMode: 'rooted', primaryRootName, filters } };
+    return errors.length > 0 || primaryRootName === undefined
+        ? { errors }
+        : { errors: [], value: { primaryCategoriesMode: 'rooted', primaryRootName, filters } };
 };

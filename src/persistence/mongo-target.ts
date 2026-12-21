@@ -14,13 +14,17 @@ export interface MongoTarget {
  * `belp` when they are not given). The user and the password never go in the URI, so they need no encoding and are never in the address
  * that is logged; the connection takes them as options.
  */
-export const resolveMongoTarget = (mongo: Pick<MongoSettings, 'uri' | 'host' | 'port' | 'database' | 'user' | 'password' | 'authSource'>): MongoTarget => {
+export const resolveMongoTarget = (
+    mongo: Pick<MongoSettings, 'uri' | 'host' | 'port' | 'database' | 'user' | 'password' | 'authSource'>
+): MongoTarget => {
     if (mongo.uri !== undefined) {
         return { uri: mongo.uri };
     }
     return {
         uri: `mongodb://${mongo.host ?? 'localhost'}:${mongo.port ?? 27017}/${mongo.database ?? 'belp'}`,
-        ...(mongo.user !== undefined && mongo.password !== undefined ? { credentials: { user: mongo.user, password: mongo.password } } : {}),
+        ...(mongo.user !== undefined && mongo.password !== undefined
+            ? { credentials: { user: mongo.user, password: mongo.password } }
+            : {}),
         ...(mongo.authSource === undefined ? {} : { authSource: mongo.authSource })
     };
 };

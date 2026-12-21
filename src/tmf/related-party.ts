@@ -2,7 +2,8 @@ import type { Request } from 'express';
 import { sameRole } from '../auth/access/roles';
 import { ForbiddenError } from '../common/domain-error';
 
-export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The party of the caller: the individual's or, when acting for an organisation, the organisation's. */
 export const callerParty = (req: Request, refusal: string): string => {
@@ -16,7 +17,8 @@ export const callerParty = (req: Request, refusal: string): string => {
 /** The related parties of a list that are in the role, whatever its case; what is not a party in the list is left out. */
 export const partiesInRole = (parties: unknown, role: string): Record<string, unknown>[] =>
     (Array.isArray(parties) ? (parties as unknown[]) : []).filter(
-        (party): party is Record<string, unknown> => isRecord(party) && typeof party['role'] === 'string' && sameRole(party['role'], role)
+        (party): party is Record<string, unknown> =>
+            isRecord(party) && typeof party['role'] === 'string' && sameRole(party['role'], role)
     );
 
 /** The ids of the related parties of a list that are in the role. */
@@ -35,5 +37,7 @@ export const isRelatedAs = (resource: unknown, partyId: string, role: string): b
 /** Whether the related parties of the resource are the party in the given role and nobody else. */
 export const isOwnedOnlyBy = (resource: unknown, partyId: string, role: string): boolean => {
     const parties = isRecord(resource) ? resource['relatedParty'] : undefined;
-    return Array.isArray(parties) && parties.length > 0 && parties.every((party: unknown) => isParty(party, partyId, role));
+    return (
+        Array.isArray(parties) && parties.length > 0 && parties.every((party: unknown) => isParty(party, partyId, role))
+    );
 };

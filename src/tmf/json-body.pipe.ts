@@ -40,7 +40,11 @@ export class JsonObjectBodyPipe implements PipeTransform<unknown, string> {
 @Injectable()
 export class OptionalJsonBodyPipe implements PipeTransform<unknown, string | undefined> {
     transform(body: unknown): string | undefined {
-        if (body === undefined || body === '' || (typeof body === 'object' && body !== null && Object.keys(body).length === 0)) {
+        if (
+            body === undefined ||
+            body === '' ||
+            (typeof body === 'object' && body !== null && Object.keys(body).length === 0)
+        ) {
             return undefined;
         }
         if (typeof body !== 'string') {

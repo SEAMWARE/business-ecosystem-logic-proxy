@@ -58,7 +58,7 @@ const PRODUCT: SpecificationApi = {
 };
 
 // The specifications that a product has to wait for before it is launched
-const DEPENDENCIES: { field: string, upstream: UpstreamName, collection: string, noun: string }[] = [
+const DEPENDENCIES: { field: string; upstream: UpstreamName; collection: string; noun: string }[] = [
     { field: 'serviceSpecification', upstream: 'tmforum.service', collection: 'serviceSpecification', noun: 'service' },
     {
         field: 'resourceSpecification',
@@ -214,7 +214,7 @@ export class ProductSpecifications extends Specifications {
     protected override prepareUpdate(
         current: Json,
         changes: Json
-    ): { changes: Json, after?: (req: Request) => Promise<void> } {
+    ): { changes: Json; after?: (req: Request) => Promise<void> } {
         const removed = removedCharacteristicIds(current, changes);
         if (removed.length === 0) {
             return { changes };

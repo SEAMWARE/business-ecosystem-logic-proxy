@@ -70,7 +70,9 @@ export class MetricsServer implements OnApplicationBootstrap, OnApplicationShutd
         }
         try {
             const body = await this.metrics.render();
-            res.writeHead(200, { 'content-type': this.metrics.contentType() }).end(method === 'HEAD' ? undefined : body);
+            res.writeHead(200, { 'content-type': this.metrics.contentType() }).end(
+                method === 'HEAD' ? undefined : body
+            );
         } catch (error) {
             this.logger.error({ err: error }, 'The metrics could not be rendered');
             res.writeHead(500).end();

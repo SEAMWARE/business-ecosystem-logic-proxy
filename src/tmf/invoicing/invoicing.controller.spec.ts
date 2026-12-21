@@ -23,7 +23,10 @@ const HTML = '<html><body><h1>Invoice</h1></body></html>';
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -50,10 +53,13 @@ const call = (path: string, init: { method?: string; headers?: Record<string, st
 const raw = (path: string): Promise<number> =>
     new Promise((resolve, reject) => {
         const target = new URL(url);
-        const req = request({ host: target.hostname.replace(/^\[|\]$/g, ''), port: target.port, path, headers: LOGGED_IN }, (res) => {
-            res.resume();
-            res.on('end', () => resolve(res.statusCode ?? 0));
-        });
+        const req = request(
+            { host: target.hostname.replace(/^\[|\]$/g, ''), port: target.port, path, headers: LOGGED_IN },
+            (res) => {
+                res.resume();
+                res.on('end', () => resolve(res.statusCode ?? 0));
+            }
+        );
         req.on('error', reject);
         req.end();
     });

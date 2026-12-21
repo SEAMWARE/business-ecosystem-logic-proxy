@@ -40,7 +40,7 @@ export class UpstreamError extends Error {
 
 export abstract class UpstreamClient {
     /** Resolves for any HTTP status; rejects with an UpstreamError on timeouts and network failures. */
-    abstract send(request: UpstreamRequest): Promise<UpstreamResponse>
+    abstract send(request: UpstreamRequest): Promise<UpstreamResponse>;
 
     /** Like send, but rejects with an UpstreamError on non-2xx statuses and parses the JSON body. */
     async json<T = unknown>(request: UpstreamRequest): Promise<T> {

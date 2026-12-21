@@ -57,7 +57,10 @@ export class OrderSimulator {
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify(priced)
             });
-            this.logger.log({ items: productOrder.productOrderItem.length, statusCode: response.status }, 'An order was priced');
+            this.logger.log(
+                { items: productOrder.productOrderItem.length, statusCode: response.status },
+                'An order was priced'
+            );
             if (response.status >= 500) {
                 throw new BadGatewayError('The price simulator failed');
             }
@@ -87,9 +90,19 @@ export class OrderSimulator {
     private async sellersOf(req: Request, offeringIds: string[]): Promise<string[]> {
         const sellers = new Set<string>();
         for (const offeringId of new Set(offeringIds)) {
-            const offering = await this.read(req, 'tmforum.catalog', `/productOffering/${encodeURIComponent(offeringId)}`);
-            const specId = isRecord(offering) && isRecord(offering['productSpecification']) ? offering['productSpecification']['id'] : undefined;
-            const spec = typeof specId === 'string' ? await this.read(req, 'tmforum.catalog', `/productSpecification/${encodeURIComponent(specId)}`) : undefined;
+            const offering = await this.read(
+                req,
+                'tmforum.catalog',
+                `/productOffering/${encodeURIComponent(offeringId)}`
+            );
+            const specId =
+                isRecord(offering) && isRecord(offering['productSpecification'])
+                    ? offering['productSpecification']['id']
+                    : undefined;
+            const spec =
+                typeof specId === 'string'
+                    ? await this.read(req, 'tmforum.catalog', `/productSpecification/${encodeURIComponent(specId)}`)
+                    : undefined;
             if (!isRecord(spec)) {
                 this.logger.warn({ offeringId }, 'The seller of an offering of the order could not be read');
                 throw new DomainError('Error retrieving parties', 400);
@@ -102,7 +115,11 @@ export class OrderSimulator {
     }
 
     /** The account the order names, which must be one of the caller, or else their preferred one for postal addresses. */
-    private async billingAccount(req: Request, partyId: string, named: { id: string } | undefined): Promise<Record<string, unknown>> {
+    private async billingAccount(
+        req: Request,
+        partyId: string,
+        named: { id: string } | undefined
+    ): Promise<Record<string, unknown>> {
         if (named !== undefined) {
             const account = await this.read(req, 'tmforum.account', `/billingAccount/${encodeURIComponent(named.id)}`);
             if (!isRecord(account)) {
@@ -114,7 +131,12 @@ export class OrderSimulator {
             return { ...named, resolved: account };
         }
         const query = new URLSearchParams({ 'relatedParty.id': partyId });
-        const response = await this.proxy.send(req, { upstream: 'tmforum.account', path: '/billingAccount', method: 'GET', search: `?${query.toString()}` });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.account',
+            path: '/billingAccount',
+            method: 'GET',
+            search: `?${query.toString()}`
+        });
         if (response.status >= 400) {
             throw new DomainError('Error searching for preferred billing address', 400);
         }
@@ -135,6 +157,8 @@ const hasPreferredAddress = (account: unknown): boolean => {
     const contact = asList(account['contact'])[0];
     return (
         isRecord(contact) &&
-        asList(contact['contactMedium']).some((medium) => isRecord(medium) && medium['preferred'] === true && medium['mediumType'] === 'PostalAddress')
+        asList(contact['contactMedium']).some(
+            (medium) => isRecord(medium) && medium['preferred'] === true && medium['mediumType'] === 'PostalAddress'
+        )
     );
 };

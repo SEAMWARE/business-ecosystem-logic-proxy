@@ -19,7 +19,9 @@ const isUnreachable = (err: unknown): boolean => {
     if (err instanceof IdpError) {
         return err.status === undefined || err.status >= 500;
     }
-    return err instanceof TypeError || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+    return (
+        err instanceof TypeError || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'))
+    );
 };
 
 /**
@@ -66,7 +68,11 @@ export class ProfileService {
             partyId
         };
         const remainingMs = (profile.expire - nowS()) * 1000;
-        await this.store.set(profileKey(profile.accessToken), profile, profile.refreshToken === '' ? Math.max(remainingMs, 1) : this.config.auth.profileTtlMs);
+        await this.store.set(
+            profileKey(profile.accessToken),
+            profile,
+            profile.refreshToken === '' ? Math.max(remainingMs, 1) : this.config.auth.profileTtlMs
+        );
         this.logger.debug({ userId: profile.id, idp }, 'A profile was kept');
         return profile;
     }
@@ -101,7 +107,10 @@ export class ProfileService {
                 tokens = await provider.refresh(profile.refreshToken);
             } catch (err) {
                 if (isUnreachable(err)) {
-                    this.logger.warn({ err, userId: profile.id, idp: profile.idp }, 'The identity provider could not be asked to refresh a token');
+                    this.logger.warn(
+                        { err, userId: profile.id, idp: profile.idp },
+                        'The identity provider could not be asked to refresh a token'
+                    );
                     throw new BadGatewayError('The identity provider is not available');
                 }
                 this.logger.warn({ err, userId: profile.id, idp: profile.idp }, 'A token could not be refreshed');
@@ -110,7 +119,11 @@ export class ProfileService {
             const claims = await this.claims(provider, tokens.accessToken);
             const renewed = await this.admit(claims, tokens, profile.idp);
             const remainingMs = Math.max((renewed.expire - nowS()) * 1000, 1);
-            await this.store.set(profileKey(profile.accessToken), renewed, Math.min(this.config.auth.replacedTokenGraceMs, remainingMs));
+            await this.store.set(
+                profileKey(profile.accessToken),
+                renewed,
+                Math.min(this.config.auth.replacedTokenGraceMs, remainingMs)
+            );
             return renewed;
         });
     }

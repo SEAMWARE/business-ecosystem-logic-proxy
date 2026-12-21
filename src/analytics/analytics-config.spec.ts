@@ -41,7 +41,7 @@ describe('parseAnalyticsConfig', () => {
         expect(parseAnalyticsConfig(null)).toEqual({ errors: ['the body must be an object'] });
         expect(parseAnalyticsConfig([])).toEqual({ errors: ['the body must be an object'] });
         const parsed = parseAnalyticsConfig({ ...valid, analyticsDashboards: {}, analyticsSuperset: 'x' }) as {
-            errors: string[]
+            errors: string[];
         };
         expect(parsed.errors).toEqual(['analyticsDashboards must be a list', 'analyticsSuperset must be an object']);
     });

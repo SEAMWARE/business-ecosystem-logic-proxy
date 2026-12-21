@@ -36,7 +36,12 @@ export class BillingController {
     /** The bills of the caller in the role they ask for, the customer by default; any other role is refused. */
     @Get('customerBill')
     list(@Req() req: Request, @Res() res: Response): Promise<void> {
-        return this.owned.list(req, res, { upstream: UPSTREAM, path: '/customerBill', role: this.roleOf(req), refusal: 'You are not authorized to list the bills' });
+        return this.owned.list(req, res, {
+            upstream: UPSTREAM,
+            path: '/customerBill',
+            role: this.roleOf(req),
+            refusal: 'You are not authorized to list the bills'
+        });
     }
 
     @Get('customerBill/:id')
@@ -46,14 +51,27 @@ export class BillingController {
 
     /** Only the name of the bill, which is what the portal lets its parties change, and only by a party of the bill. */
     @Patch('customerBill/:id')
-    async rename(@Param('id', ResourceIdPipe) id: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
-        const changes = parseRequest(billRenaming(this.config.limits.nameLength), JSON.parse(body), `Only the billNo of a bill can be changed, and it must be a text of up to ${this.config.limits.nameLength} characters`);
+    async rename(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
+        const changes = parseRequest(
+            billRenaming(this.config.limits.nameLength),
+            JSON.parse(body),
+            `Only the billNo of a bill can be changed, and it must be a text of up to ${this.config.limits.nameLength} characters`
+        );
         const current = await this.bill(req, id);
         if (current.status >= 400) {
             this.proxy.reply(res, current);
             return;
         }
-        await this.proxy.forward(req, res, { upstream: UPSTREAM, path: `/customerBill/${encodeURIComponent(id)}`, body: JSON.stringify(changes) });
+        await this.proxy.forward(req, res, {
+            upstream: UPSTREAM,
+            path: `/customerBill/${encodeURIComponent(id)}`,
+            body: JSON.stringify(changes)
+        });
     }
 
     /** The rates of one bill, given to a party of that bill; the only filters are the bill and the page. */
@@ -67,13 +85,21 @@ export class BillingController {
             this.proxy.reply(res, current);
             return;
         }
-        await this.proxy.forward(req, res, { upstream: UPSTREAM, path: '/appliedCustomerBillingRate', search: `?${params.toString()}` });
+        await this.proxy.forward(req, res, {
+            upstream: UPSTREAM,
+            path: '/appliedCustomerBillingRate',
+            search: `?${params.toString()}`
+        });
     }
 
     /** The price of an order, which the billing engine works out for the caller as the customer; see `OrderSimulator`. */
     @Post('order')
     async price(@Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
-        const order = parseRequest(orderSimulation, JSON.parse(body), 'Invalid order: it needs a productOrder with offerings and, if any, a billing account id');
+        const order = parseRequest(
+            orderSimulation,
+            JSON.parse(body),
+            'Invalid order: it needs a productOrder with offerings and, if any, a billing account id'
+        );
         const priced = await this.simulator.simulate(req, order);
         this.proxy.reply(res, priced);
     }
@@ -102,7 +128,12 @@ export class BillingController {
     /** The bill as the upstream has it, for the caller to act on it: a success only when the caller is a party of the bill. */
     private async bill(req: Request, id: string): Promise<UpstreamResponse> {
         const partyId = callerParty(req, NOT_INVOLVED);
-        const response = await this.proxy.send(req, { upstream: UPSTREAM, path: `/customerBill/${encodeURIComponent(id)}`, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: UPSTREAM,
+            path: `/customerBill/${encodeURIComponent(id)}`,
+            method: 'GET',
+            search: ''
+        });
         if (response.status < 400 && !this.involves(partyId, response.body)) {
             throw new ForbiddenError(NOT_INVOLVED);
         }

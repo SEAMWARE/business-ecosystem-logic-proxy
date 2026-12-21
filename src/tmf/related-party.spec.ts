@@ -13,7 +13,11 @@ const parties = [
 
 describe('partiesInRole', () => {
     it('keeps the parties in the role, whatever its case', () => {
-        expect(partiesInRole(parties, 'seller')).toEqual([{ id: 'urn:org:1', role: 'Seller' }, { id: 'urn:org:3', role: 'SELLER' }, { role: 'seller' }]);
+        expect(partiesInRole(parties, 'seller')).toEqual([
+            { id: 'urn:org:1', role: 'Seller' },
+            { id: 'urn:org:3', role: 'SELLER' },
+            { role: 'seller' }
+        ]);
     });
 
     it('has none when there is no list, or no party in the role', () => {
@@ -37,6 +41,12 @@ describe('isRelatedAs and isOwnedOnlyBy', () => {
         expect(isRelatedAs(resource, 'urn:org:1', 'customer')).toBe(false);
         expect(isRelatedAs(resource, 'urn:org:2', 'seller')).toBe(false);
         expect(isOwnedOnlyBy(resource, 'urn:org:1', 'seller')).toBe(true);
-        expect(isOwnedOnlyBy({ relatedParty: [...resource.relatedParty, { id: 'urn:org:2', role: 'customer' }] }, 'urn:org:1', 'seller')).toBe(false);
+        expect(
+            isOwnedOnlyBy(
+                { relatedParty: [...resource.relatedParty, { id: 'urn:org:2', role: 'customer' }] },
+                'urn:org:1',
+                'seller'
+            )
+        ).toBe(false);
     });
 });

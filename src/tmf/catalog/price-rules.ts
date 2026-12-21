@@ -11,14 +11,17 @@ const MIN_PRICE = 0.01;
 
 /** A number, or a string that is one; nothing else is an amount, and a string that is not a number is not either. */
 const numberOf = (value: unknown): number | undefined => {
-    const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number.parseFloat(value) : Number.NaN;
+    const parsed =
+        typeof value === 'number' ? value : typeof value === 'string' ? Number.parseFloat(value) : Number.NaN;
     return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-const typeOf = (price: unknown): string => (isRecord(price) && typeof price['priceType'] === 'string' ? price['priceType'].toLowerCase() : '');
+const typeOf = (price: unknown): string =>
+    isRecord(price) && typeof price['priceType'] === 'string' ? price['priceType'].toLowerCase() : '';
 
 /** Whether a type of price is the one of the constraints that a price plan may point at. */
-export const isConstraintType = (type: unknown): boolean => typeof type === 'string' && type.toLowerCase() === CONSTRAINT;
+export const isConstraintType = (type: unknown): boolean =>
+    typeof type === 'string' && type.toLowerCase() === CONSTRAINT;
 
 /** Whether a price is one of those constraints. */
 export const isConstraint = (price: unknown): boolean => isRecord(price) && isConstraintType(price['priceType']);
@@ -61,25 +64,38 @@ export const amountsProblem = (price: Json): string | undefined => {
     if (typeOf(price) === 'discount' && !isValidDiscount(price)) {
         return 'Discount must be either a number or a string representing a number, percentage must be between 0 and 100 and fixed amount must be higher than 0';
     }
-    if (price['unitOfMeasure'] && !isValidAmount(isRecord(price['unitOfMeasure']) ? price['unitOfMeasure']['amount'] : undefined)) {
+    if (
+        price['unitOfMeasure'] &&
+        !isValidAmount(isRecord(price['unitOfMeasure']) ? price['unitOfMeasure']['amount'] : undefined)
+    ) {
         return 'Amount must be either a number or a string representing a number greater than 0';
     }
-    if (price['price'] && !(isRecord(price['price']) && isValidPrice(price['price']['value'], price['price']['unit']))) {
+    if (
+        price['price'] &&
+        !(isRecord(price['price']) && isValidPrice(price['price']['value'], price['price']['unit']))
+    ) {
         return 'Price must be either a number or a string representing a number between 0 and 1.000.000.000 and it must follow the ISO 4217 standard';
     }
     return undefined;
 };
 
 /** The field as the change sets it, and as the price had it when the change does not say. */
-export const effective = (changes: Json, previous: Json | null, field: string): unknown => (changes[field] !== undefined ? changes[field] : previous?.[field]);
+export const effective = (changes: Json, previous: Json | null, field: string): unknown =>
+    changes[field] !== undefined ? changes[field] : previous?.[field];
 
 /** The characteristics that a price applies to. */
-export const valueUsesOf = (price: unknown): Json[] => (isRecord(price) && Array.isArray(price['prodSpecCharValueUse']) ? (price['prodSpecCharValueUse'] as unknown[]).filter(isRecord) : []);
+export const valueUsesOf = (price: unknown): Json[] =>
+    isRecord(price) && Array.isArray(price['prodSpecCharValueUse'])
+        ? (price['prodSpecCharValueUse'] as unknown[]).filter(isRecord)
+        : [];
 
 /** The constraint that a plan points at: nothing when it has none, and what is wrong when it has more than one or one without an id. */
 export const constraintRefOf = (plan: Json, previous: Json | null): { ref?: Json; problem?: string } => {
     const relationships = effective(plan, previous, 'popRelationship');
-    const refs = (Array.isArray(relationships) ? (relationships as unknown[]) : []).filter((relationship): relationship is Json => isRecord(relationship) && isConstraintType(relationship['relationshipType']));
+    const refs = (Array.isArray(relationships) ? (relationships as unknown[]) : []).filter(
+        (relationship): relationship is Json =>
+            isRecord(relationship) && isConstraintType(relationship['relationshipType'])
+    );
     if (refs.length > 1) {
         return { problem: 'The price plan can only reference one constraint price' };
     }
@@ -91,7 +107,9 @@ export const constraintRefOf = (plan: Json, previous: Json | null): { ref?: Json
 };
 
 const same = (first: unknown, second: unknown): boolean =>
-    isRecord(first) || isRecord(second) || Array.isArray(first) || Array.isArray(second) ? isDeepStrictEqual(first, second) : String(first) === String(second);
+    isRecord(first) || isRecord(second) || Array.isArray(first) || Array.isArray(second)
+        ? isDeepStrictEqual(first, second)
+        : String(first) === String(second);
 
 const rangeOf = (value: unknown): [number, number] | undefined => {
     if (!isRecord(value) || value['valueFrom'] === undefined || value['valueTo'] === undefined) {
@@ -107,8 +125,12 @@ export const allowedByConstraint = (price: unknown, constraintUses: Json[]): boo
             continue;
         }
         for (const constraint of constraintUses.filter((candidate) => candidate['name'] === use['name'])) {
-            const forbidden = Array.isArray(constraint['productSpecCharacteristicValue']) ? (constraint['productSpecCharacteristicValue'] as unknown[]) : [];
-            const used = Array.isArray(use['productSpecCharacteristicValue']) ? (use['productSpecCharacteristicValue'] as unknown[]) : [];
+            const forbidden = Array.isArray(constraint['productSpecCharacteristicValue'])
+                ? (constraint['productSpecCharacteristicValue'] as unknown[])
+                : [];
+            const used = Array.isArray(use['productSpecCharacteristicValue'])
+                ? (use['productSpecCharacteristicValue'] as unknown[])
+                : [];
             if (forbidden.length === 0 || used.length === 0) {
                 return false;
             }
@@ -127,10 +149,28 @@ const touches = (value: unknown, other: unknown): boolean => {
     const range = rangeOf(value);
     const forbidden = rangeOf(other);
     if (range !== undefined && forbidden !== undefined) {
-        return [...range, ...forbidden].every(Number.isFinite) && range[0] <= range[1] && forbidden[0] <= forbidden[1] && range[0] <= forbidden[1] && range[1] >= forbidden[0];
+        return (
+            [...range, ...forbidden].every(Number.isFinite) &&
+            range[0] <= range[1] &&
+            forbidden[0] <= forbidden[1] &&
+            range[0] <= forbidden[1] &&
+            range[1] >= forbidden[0]
+        );
     }
-    return isRecord(value) && isRecord(other) && value['value'] !== undefined && other['value'] !== undefined && same(value['value'], other['value']);
+    return (
+        isRecord(value) &&
+        isRecord(other) &&
+        value['value'] !== undefined &&
+        other['value'] !== undefined &&
+        same(value['value'], other['value'])
+    );
 };
 
 /** Whether any of the characteristics uses is one that a compliance credential covers, which no constraint may take. */
-export const usesCompliance = (price: Json): boolean => valueUsesOf(price).some((use) => String(typeof use['name'] === 'string' ? use['name'] : '').trim().toLowerCase().startsWith('compliance:'));
+export const usesCompliance = (price: Json): boolean =>
+    valueUsesOf(price).some((use) =>
+        String(typeof use['name'] === 'string' ? use['name'] : '')
+            .trim()
+            .toLowerCase()
+            .startsWith('compliance:')
+    );

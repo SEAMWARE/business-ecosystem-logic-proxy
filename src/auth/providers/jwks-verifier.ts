@@ -56,7 +56,10 @@ export class JwksVerifier {
         } catch {
             throw new IdpError('The token is not a JWT');
         }
-        const { alg, kid } = (typeof header === 'object' && header !== null ? header : {}) as { alg?: unknown; kid?: unknown };
+        const { alg, kid } = (typeof header === 'object' && header !== null ? header : {}) as {
+            alg?: unknown;
+            kid?: unknown;
+        };
         const algorithm = ALGORITHMS.find((candidate) => candidate === alg);
         if (algorithm === undefined) {
             throw new IdpError('The token is signed with an algorithm that is not accepted');
@@ -97,14 +100,21 @@ export class JwksVerifier {
     }
 
     private async fetchKeys(): Promise<void> {
-        const answer = await requestJson(this.fetcher, this.options.url, { headers: { accept: 'application/json' } }, this.options.timeoutMs);
+        const answer = await requestJson(
+            this.fetcher,
+            this.options.url,
+            { headers: { accept: 'application/json' } },
+            this.options.timeoutMs
+        );
         const keys = new Map<string, string>();
         for (const entry of Array.isArray(answer['keys']) ? (answer['keys'] as Claims[]) : []) {
             if (entry['use'] !== undefined && entry['use'] !== 'sig') {
                 continue;
             }
             try {
-                const pem = createPublicKey({ key: entry as never, format: 'jwk' }).export({ type: 'spki', format: 'pem' }).toString();
+                const pem = createPublicKey({ key: entry as never, format: 'jwk' })
+                    .export({ type: 'spki', format: 'pem' })
+                    .toString();
                 keys.set(typeof entry['kid'] === 'string' ? entry['kid'] : `#${keys.size}`, pem);
             } catch {
                 // a key that cannot be read is one that signs nothing here

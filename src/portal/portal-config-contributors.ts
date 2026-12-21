@@ -24,7 +24,10 @@ export class PortalConfigContributors {
                 try {
                     return await contribute();
                 } catch (error) {
-                    this.logger.warn({ contributor: name, err: error }, 'The settings of a contributor could not be added to the portal');
+                    this.logger.warn(
+                        { contributor: name, err: error },
+                        'The settings of a contributor could not be added to the portal'
+                    );
                     return {};
                 }
             })

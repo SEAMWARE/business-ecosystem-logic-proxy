@@ -33,7 +33,10 @@ let status: number;
 
 beforeAll(async () => {
     await charging.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__CHARGING__HOST: '127.0.0.1', BAE_UPSTREAMS__CHARGING__PORT: String(charging.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__CHARGING__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__CHARGING__PORT: String(charging.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -51,8 +54,14 @@ beforeEach(() => {
     charging.answer((res) => charging.json(res, status, '{"ok":true}'));
 });
 
-const send = (body: unknown) => fetch(`${url}/contact-us`, { method: 'POST', headers: JSON_HEADERS, body: typeof body === 'string' ? body : JSON.stringify(body) });
-const notified = (): { subject: string; message: string; supportType?: string } => JSON.parse(charging.seen?.body ?? '{}') as { subject: string; message: string; supportType?: string };
+const send = (body: unknown) =>
+    fetch(`${url}/contact-us`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: typeof body === 'string' ? body : JSON.stringify(body)
+    });
+const notified = (): { subject: string; message: string; supportType?: string } =>
+    JSON.parse(charging.seen?.body ?? '{}') as { subject: string; message: string; supportType?: string };
 
 describe('POST /contact-us', () => {
     it('is open, and notifies the charging backend of the form', async () => {
@@ -70,14 +79,18 @@ describe('POST /contact-us', () => {
     });
 
     it('does not pass on the identity or the headers of the visitor', async () => {
-        await fetch(`${url}/contact-us`, { method: 'POST', headers: { ...JSON_HEADERS, authorization: 'Bearer secret', cookie: 'a=b' }, body: JSON.stringify(FORM) });
+        await fetch(`${url}/contact-us`, {
+            method: 'POST',
+            headers: { ...JSON_HEADERS, authorization: 'Bearer secret', cookie: 'a=b' },
+            body: JSON.stringify(FORM)
+        });
 
         expect(charging.seen?.headers['authorization']).toBeUndefined();
         expect(charging.seen?.headers['cookie']).toBeUndefined();
     });
 
     it('escapes what the visitor wrote', async () => {
-        await send({ ...FORM, firstName: '<script>alert("x")</script>', message: '<b>hi</b> & \'bye\'' });
+        await send({ ...FORM, firstName: '<script>alert("x")</script>', message: "<b>hi</b> & 'bye'" });
 
         expect(notified().message).toContain('First name: &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
         expect(notified().message).toContain('&lt;b&gt;hi&lt;/b&gt; &amp; &#39;bye&#39;');
@@ -109,11 +122,14 @@ describe('POST /contact-us', () => {
         expect(charging.seen).toBeUndefined();
     });
 
-    it.each([400, 500, 503])('tells the visitor when the notification is refused with %i, and not what the backend said', async (refused) => {
-        status = refused;
-        const res = await send(FORM);
+    it.each([400, 500, 503])(
+        'tells the visitor when the notification is refused with %i, and not what the backend said',
+        async (refused) => {
+            status = refused;
+            const res = await send(FORM);
 
-        expect(res.status).toBe(502);
-        expect(await res.json()).toEqual({ error: 'The message could not be sent' });
-    });
+            expect(res.status).toBe(502);
+            expect(await res.json()).toEqual({ error: 'The message could not be sent' });
+        }
+    );
 });

@@ -133,7 +133,7 @@ const certificateOf = (chain: unknown, errors: LaunchError[]): Certificate | und
 const claimProblems = (payload: JwtPayload, productId: unknown, holder: string | undefined): LaunchError[] => {
     const errors: LaunchError[] = [];
     const now = Math.floor(Date.now() / 1000);
-    const { nbf, exp } = payload as { nbf?: unknown, exp?: unknown };
+    const { nbf, exp } = payload as { nbf?: unknown; exp?: unknown };
     if ([nbf, exp].some((date) => date !== undefined && !isNumber(date))) {
         errors.push(LAUNCH_ERROR.invalidCredentialFormat);
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reconcileSupportCharacteristics, SUPPORT_SPECIFICATION } from './software-rules';
 
-type Characteristic = { name: string, resourceSpecCharacteristicValue?: { value: string, isDefault?: boolean }[] };
+type Characteristic = { name: string; resourceSpecCharacteristicValue?: { value: string; isDefault?: boolean }[] };
 
 const current = SUPPORT_SPECIFICATION.resourceSpecCharacteristic as Characteristic[];
 const named = (list: Characteristic[] | undefined, name: string): Characteristic | undefined =>

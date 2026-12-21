@@ -82,7 +82,12 @@ const identityHeaders = (user: UpstreamUser, policy: HeaderPolicy): Record<strin
 };
 
 /** The headers a request to an upstream carries: a short list from the client, plus what the proxy knows of the user. */
-export const buildUpstreamHeaders = ({ client, user, forwardedFor, policy }: UpstreamHeadersInput): Record<string, string> => {
+export const buildUpstreamHeaders = ({
+    client,
+    user,
+    forwardedFor,
+    policy
+}: UpstreamHeadersInput): Record<string, string> => {
     const headers: Record<string, string> = {};
     const set = (name: string, value: string | string[] | undefined, keepEmpty = false): void => {
         const text = Array.isArray(value) ? value.join(', ') : value;

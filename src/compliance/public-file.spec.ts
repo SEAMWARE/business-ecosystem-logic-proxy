@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fetchPublicFile, isPublicAddress, PublicFileError } from './public-file';
 
-const OPTIONS: { maxBytes: number, timeoutMs: number, origins: string[] } = {
+const OPTIONS: { maxBytes: number; timeoutMs: number; origins: string[] } = {
     maxBytes: 1024,
     timeoutMs: 2000,
     origins: []
@@ -44,7 +44,9 @@ describe('isPublicAddress', () => {
 
 describe('fetchPublicFile: what it refuses before it asks', () => {
     const refused = async (address: string, options = OPTIONS): Promise<PublicFileError> => {
-        const error = (await fetchPublicFile(address, 0, options).catch((failure: unknown) => failure)) as PublicFileError;
+        const error = (await fetchPublicFile(address, 0, options).catch(
+            (failure: unknown) => failure
+        )) as PublicFileError;
         expect(error).toBeInstanceOf(PublicFileError);
         expect(error.kind).toBe('refused');
         return error;

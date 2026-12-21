@@ -1,4 +1,17 @@
-import { All, Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    All,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Patch,
+    Post,
+    Req,
+    Res,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { BodyTextInterceptor } from '../body-text.interceptor';
 import { NotFoundError } from '../../common/domain-error';
@@ -22,7 +35,11 @@ export class QuoteController {
     constructor(private readonly proxy: TmfProxy) {}
 
     private send(req: Request, res: Response, path: string, body?: string): Promise<void> {
-        return this.proxy.forward(req, res, { upstream: 'tmforum.quote', path: `/${ROOT}/${path}`, ...(body === undefined ? {} : { body }) });
+        return this.proxy.forward(req, res, {
+            upstream: 'tmforum.quote',
+            path: `/${ROOT}/${path}`,
+            ...(body === undefined ? {} : { body })
+        });
     }
 
     @Post(`${ROOT}/createQuote`)
@@ -110,14 +127,22 @@ export class QuoteController {
     @Get(`${ROOT}/tendering/coordinatorQuotes/:userId`)
     @RequireFeature('tendering')
     @UseGuards(OwnPartyGuard)
-    coordinatorQuotes(@Param('userId', ResourceIdPipe) userId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    coordinatorQuotes(
+        @Param('userId', ResourceIdPipe) userId: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.send(req, res, `tendering/coordinatorQuotes/${encodeURIComponent(userId)}`);
     }
 
     @Get(`${ROOT}/tendering/quotes/:userId`)
     @RequireFeature('tendering')
     @UseGuards(OwnPartyGuard)
-    tenderQuotes(@Param('userId', ResourceIdPipe) userId: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    tenderQuotes(
+        @Param('userId', ResourceIdPipe) userId: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.send(req, res, `tendering/quotes/${encodeURIComponent(userId)}`);
     }
 

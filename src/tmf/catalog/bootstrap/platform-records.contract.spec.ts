@@ -22,7 +22,10 @@ afterAll(async () => {
 
 beforeEach(async () => {
     for (const name of COLLECTIONS) {
-        await connection.db?.collection(name).drop().catch(() => undefined);
+        await connection.db
+            ?.collection(name)
+            .drop()
+            .catch(() => undefined);
     }
 });
 
@@ -67,7 +70,9 @@ describe.each(implementations)('the records of the start-up (%s)', (_name, build
         await records.ensureUniqueIds('supportpackagespec');
         await records.insert('supportpackagespec', 'global', { spec_id: 's-3' });
 
-        await expect(records.insert('supportpackagespec', 'global', { spec_id: 's-4' })).rejects.toBeInstanceOf(DuplicateRecordError);
+        await expect(records.insert('supportpackagespec', 'global', { spec_id: 's-4' })).rejects.toBeInstanceOf(
+            DuplicateRecordError
+        );
         expect(await records.list('supportpackagespec')).toEqual([{ id: 'global', spec_id: 's-3' }]);
     });
 

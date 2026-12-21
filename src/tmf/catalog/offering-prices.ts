@@ -12,7 +12,17 @@ import { isValidStatusTransition, sameRelatedParties } from '../specification/sp
 import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
 import { OfferingParties } from './offering-parties';
-import { allowedByConstraint, amountsProblem, constraintRefOf, effective, isConstraint, isConstraintType, isPlainPrice, usesCompliance, valueUsesOf } from './price-rules';
+import {
+    allowedByConstraint,
+    amountsProblem,
+    constraintRefOf,
+    effective,
+    isConstraint,
+    isConstraintType,
+    isPlainPrice,
+    usesCompliance,
+    valueUsesOf
+} from './price-rules';
 import { hasRole } from '../../auth/access/roles';
 
 type Json = Record<string, unknown>;
@@ -24,9 +34,18 @@ const NOT_OWNER = 'The user making the request is not the owner of the accessed 
 // What anybody may ask of the list of prices, with what each filter may be
 const pricesQuery = z.strictObject({
     ...pagination,
-    id: z.string().regex(/^[A-Za-z0-9:._-]{1,200}(,[A-Za-z0-9:._-]{1,200}){0,99}$/).optional(),
-    usageSpecId: z.string().regex(/^[A-Za-z0-9:._-]{1,200}$/).optional(),
-    'bundledPopRelationship.id': z.string().regex(/^[A-Za-z0-9:._-]{1,200}$/).optional()
+    id: z
+        .string()
+        .regex(/^[A-Za-z0-9:._-]{1,200}(,[A-Za-z0-9:._-]{1,200}){0,99}$/)
+        .optional(),
+    usageSpecId: z
+        .string()
+        .regex(/^[A-Za-z0-9:._-]{1,200}$/)
+        .optional(),
+    'bundledPopRelationship.id': z
+        .string()
+        .regex(/^[A-Za-z0-9:._-]{1,200}$/)
+        .optional()
 });
 
 const parseObject = (text: string): Json => {
@@ -65,7 +84,11 @@ export class OfferingPrices {
 
     list(req: Request, res: Response): Promise<void> {
         const params = queryParams(req.query, parseRequest(pricesQuery, req.query, 'Invalid query'));
-        return this.proxy.forward(req, res, { upstream: 'tmforum.catalog', path: '/productOfferingPrice', search: params.size === 0 ? '' : `?${params.toString()}` });
+        return this.proxy.forward(req, res, {
+            upstream: 'tmforum.catalog',
+            path: '/productOfferingPrice',
+            search: params.size === 0 ? '' : `?${params.toString()}`
+        });
     }
 
     read(req: Request, res: Response, id: string): Promise<void> {
@@ -84,11 +107,22 @@ export class OfferingPrices {
         price['validFor'] ??= { startDateTime: new Date().toISOString() };
         await this.assertValid(req, price, null);
         price['relatedParty'] = await this.parties.of(req, price['relatedParty'], partyId);
-        price['@schemaLocation'] = price['isBundle'] ? this.config.catalog.partyLocation : this.config.catalog.priceCompSchema;
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOfferingPrice', method: 'POST', body: JSON.stringify(price), ...AS_JSON, search: '' });
+        price['@schemaLocation'] = price['isBundle']
+            ? this.config.catalog.partyLocation
+            : this.config.catalog.priceCompSchema;
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/productOfferingPrice',
+            method: 'POST',
+            body: JSON.stringify(price),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             const created = parseJson(response.body);
-            this.logger.log(`The price ${isRecord(created) ? String(created['id']) : '?'} was created as a ${price['isBundle'] ? 'plan' : 'component'}`);
+            this.logger.log(
+                `The price ${isRecord(created) ? String(created['id']) : '?'} was created as a ${price['isBundle'] ? 'plan' : 'component'}`
+            );
         }
         this.proxy.reply(res, response);
     }
@@ -110,13 +144,22 @@ export class OfferingPrices {
         }
         const status = changes['lifecycleStatus'];
         if (status !== undefined && status !== null && !isValidStatusTransition(current['lifecycleStatus'], status)) {
-            throw new DomainError(`Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`, 400);
+            throw new DomainError(
+                `Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`,
+                400
+            );
         }
         await this.assertValid(req, changes, current);
         if (!current['isBundle']) {
             changes['@schemaLocation'] = this.config.catalog.priceCompSchema;
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), body: JSON.stringify(changes), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            body: JSON.stringify(changes),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             this.logger.log(`The price ${id} was changed`);
         }
@@ -124,7 +167,12 @@ export class OfferingPrices {
     }
 
     private async readOne(req: Request, id: string): Promise<Json> {
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (response.status === 404) {
             throw new NotFoundError('The required resource does not exist');
         }
@@ -167,8 +215,16 @@ export class OfferingPrices {
         if (ref !== undefined && Array.isArray(uses) && uses.length > 0) {
             throw refused('A price plan with prodSpecCharValueUse cannot reference a constraint');
         }
-        if (previous === null || plan['bundledPopRelationship'] !== undefined || plan['popRelationship'] !== undefined) {
-            await this.assertComponents(req, effective(plan, previous, 'bundledPopRelationship'), await this.constraintUses(req, ref));
+        if (
+            previous === null ||
+            plan['bundledPopRelationship'] !== undefined ||
+            plan['popRelationship'] !== undefined
+        ) {
+            await this.assertComponents(
+                req,
+                effective(plan, previous, 'bundledPopRelationship'),
+                await this.constraintUses(req, ref)
+            );
         }
     }
 
@@ -178,12 +234,16 @@ export class OfferingPrices {
             return [];
         }
         const id = typeof ref['id'] === 'string' ? ref['id'] : JSON.stringify(ref['id']);
-        const constraint = (await this.pricesById(req, [ref['id']], 'The constraint referenced by the price plan cannot be retrieved')).get(id);
+        const constraint = (
+            await this.pricesById(req, [ref['id']], 'The constraint referenced by the price plan cannot be retrieved')
+        ).get(id);
         if (constraint === undefined) {
             throw refused(`The constraint ${id} referenced by the price plan cannot be accessed or does not exist`);
         }
         if (!isPlainPrice(constraint) || !isConstraint(constraint)) {
-            throw refused('The constraint relationship must reference a non-bundled ProductOfferingPrice with priceType constraint');
+            throw refused(
+                'The constraint relationship must reference a non-bundled ProductOfferingPrice with priceType constraint'
+            );
         }
         return valueUsesOf(constraint);
     }
@@ -207,7 +267,9 @@ export class OfferingPrices {
             const id = typeof ref['id'] === 'string' ? ref['id'] : JSON.stringify(ref['id']);
             const component = components.get(id);
             if (component === undefined) {
-                throw refused(`The price component ${id} referenced by the price plan cannot be accessed or does not exist`);
+                throw refused(
+                    `The price component ${id} referenced by the price plan cannot be accessed or does not exist`
+                );
             }
             if (!isPlainPrice(component)) {
                 throw refused('The price plan can only contain price components with isBundle set to false');
@@ -226,32 +288,37 @@ export class OfferingPrices {
         if (valueUsesOf(component).length === 0) {
             return;
         }
-        await this.eachPage(req, `bundledPopRelationship.id=${encodeURIComponent(String(previous['id']))}`, 'The price plans referencing the price component cannot be retrieved', async (plans) => {
-            const refs: Json[] = [];
-            for (const plan of plans) {
-                const { ref, problem } = constraintRefOf(plan, null);
-                if (problem !== undefined) {
-                    throw refused(problem);
+        await this.eachPage(
+            req,
+            `bundledPopRelationship.id=${encodeURIComponent(String(previous['id']))}`,
+            'The price plans referencing the price component cannot be retrieved',
+            async (plans) => {
+                const refs: Json[] = [];
+                for (const plan of plans) {
+                    const { ref, problem } = constraintRefOf(plan, null);
+                    if (problem !== undefined) {
+                        throw refused(problem);
+                    }
+                    if (ref !== undefined) {
+                        refs.push(ref);
+                    }
                 }
-                if (ref !== undefined) {
-                    refs.push(ref);
+                const constraints = await this.pricesById(
+                    req,
+                    refs.map((ref) => ref['id']),
+                    'The constraints referenced by the price plans cannot be retrieved'
+                );
+                for (const ref of refs) {
+                    const constraint = constraints.get(String(ref['id']));
+                    if (constraint === undefined || !isPlainPrice(constraint) || !isConstraint(constraint)) {
+                        throw refused('A price plan references an invalid constraint price');
+                    }
+                    if (!allowedByConstraint(component, valueUsesOf(constraint))) {
+                        throw refused('The price component uses a characteristic forbidden by one of its price plans');
+                    }
                 }
             }
-            const constraints = await this.pricesById(
-                req,
-                refs.map((ref) => ref['id']),
-                'The constraints referenced by the price plans cannot be retrieved'
-            );
-            for (const ref of refs) {
-                const constraint = constraints.get(String(ref['id']));
-                if (constraint === undefined || !isPlainPrice(constraint) || !isConstraint(constraint)) {
-                    throw refused('A price plan references an invalid constraint price');
-                }
-                if (!allowedByConstraint(component, valueUsesOf(constraint))) {
-                    throw refused('The price component uses a characteristic forbidden by one of its price plans');
-                }
-            }
-        });
+        );
     }
 
     /** A constraint names no compliance characteristic, and the components of the plans that point at it use none of what it forbids once it changes. */
@@ -263,30 +330,49 @@ export class OfferingPrices {
         if (previous === null || uses.length === 0) {
             return;
         }
-        await this.eachPage(req, `popRelationship.id=${encodeURIComponent(String(previous['id']))}`, 'The price plans referencing the constraint cannot be retrieved', async (plans) => {
-            const components: unknown[] = [];
-            for (const plan of plans) {
-                if (plan['isBundle'] !== true) {
-                    continue;
+        await this.eachPage(
+            req,
+            `popRelationship.id=${encodeURIComponent(String(previous['id']))}`,
+            'The price plans referencing the constraint cannot be retrieved',
+            async (plans) => {
+                const components: unknown[] = [];
+                for (const plan of plans) {
+                    if (plan['isBundle'] !== true) {
+                        continue;
+                    }
+                    const { ref, problem } = constraintRefOf(plan, null);
+                    if (problem !== undefined) {
+                        throw refused(problem);
+                    }
+                    if (
+                        ref !== undefined &&
+                        ref['id'] === previous['id'] &&
+                        Array.isArray(plan['bundledPopRelationship'])
+                    ) {
+                        components.push(...(plan['bundledPopRelationship'] as unknown[]));
+                    }
                 }
-                const { ref, problem } = constraintRefOf(plan, null);
-                if (problem !== undefined) {
-                    throw refused(problem);
-                }
-                if (ref !== undefined && ref['id'] === previous['id'] && Array.isArray(plan['bundledPopRelationship'])) {
-                    components.push(...(plan['bundledPopRelationship'] as unknown[]));
-                }
+                await this.assertComponents(req, components, uses);
             }
-            await this.assertComponents(req, components, uses);
-        });
+        );
     }
 
     // ---- What is read to check a price
 
     /** Each page of the prices that a filter finds, until there are no more; if the prices cannot be read the price is refused, as v11 did. */
-    private async eachPage(req: Request, filter: string, failure: string, check: (page: Json[]) => Promise<void>): Promise<void> {
+    private async eachPage(
+        req: Request,
+        filter: string,
+        failure: string,
+        check: (page: Json[]) => Promise<void>
+    ): Promise<void> {
         for (let page = 0; page < this.config.limits.readAll.maxPages; page += 1) {
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOfferingPrice', method: 'GET', search: `?${filter}&limit=${PAGE}&offset=${page * PAGE}` });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: '/productOfferingPrice',
+                method: 'GET',
+                search: `?${filter}&limit=${PAGE}&offset=${page * PAGE}`
+            });
             const found = parseJson(response.body);
             if (response.status >= 400) {
                 throw refused(failure);
@@ -307,7 +393,12 @@ export class OfferingPrices {
         const found = new Map<string, Json>();
         for (let from = 0; from < unique.length; from += BATCH) {
             const batch = unique.slice(from, from + BATCH);
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/productOfferingPrice', method: 'GET', search: `?id=${batch.map(encodeURIComponent).join(',')}&limit=${batch.length}` });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: '/productOfferingPrice',
+                method: 'GET',
+                search: `?id=${batch.map(encodeURIComponent).join(',')}&limit=${batch.length}`
+            });
             const prices = parseJson(response.body);
             if (response.status >= 400) {
                 throw refused(failure);

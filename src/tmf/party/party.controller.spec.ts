@@ -10,7 +10,6 @@ import { FakeUpstream } from '../../testing/fake-upstream';
 import { OperatorService } from '../../operator/operator.service';
 import { PartyModule } from './party.module';
 
-
 const upstream = new FakeUpstream();
 
 @Module({ imports: [AppConfigModule, LoggingModule, AuthModule, PartyModule] })
@@ -27,7 +26,10 @@ const INDIVIDUAL = JSON.stringify({
     birthDate: '1980-01-01',
     contactMedium: [{ mediumType: 'Email', characteristic: { emailAddress: 'bob@example.org' } }]
 });
-const PHONE = (phoneNumber: string) => ({ mediumType: 'TelephoneNumber', characteristic: { contactType: 'Mobile', phoneNumber } });
+const PHONE = (phoneNumber: string) => ({
+    mediumType: 'TelephoneNumber',
+    characteristic: { contactType: 'Mobile', phoneNumber }
+});
 
 let url: string;
 const apps: NestExpressApplication[] = [];
@@ -35,7 +37,11 @@ const apps: NestExpressApplication[] = [];
 const answerWith = (status: number, body: string): void => upstream.answer((res) => upstream.json(res, status, body));
 
 const serve = async (env: NodeJS.ProcessEnv = {}): Promise<string> => {
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port), ...env });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port),
+        ...env
+    });
     const server = await createApp(Root);
     useFakeLogin(server);
     await server.listen(0);
@@ -62,8 +68,15 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string; base?: string } = {}) =>
-    fetch(`${init.base ?? url}${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
+const call = (
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string; base?: string } = {}
+) =>
+    fetch(`${init.base ?? url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const as = (user: Record<string, string>, extra: Record<string, string> = {}) => ({ ...user, ...extra });
 
 describe('GET /party/organization, the list', () => {
@@ -124,8 +137,12 @@ describe('the directory of providers', () => {
         { id: 'org-d', tradingName: 'Delta', href: 'org-d' },
         { id: 'org-x', tradingName: 'Nobody', href: 'org-x' }
     ];
-    const names = async (res: Response): Promise<string[]> => ((await res.json()) as { tradingName: string }[]).map((one) => one.tradingName);
-    const offerQueries = () => asked.filter((request) => request.path === `${BASE.replace('/party/v4', '/productCatalogManagement/v4')}/productOffering`);
+    const names = async (res: Response): Promise<string[]> =>
+        ((await res.json()) as { tradingName: string }[]).map((one) => one.tradingName);
+    const offerQueries = () =>
+        asked.filter(
+            (request) => request.path === `${BASE.replace('/party/v4', '/productCatalogManagement/v4')}/productOffering`
+        );
 
     // Each test has a proxy of its own, as what it keeps is what the tests look at
     let fresh = '';
@@ -144,10 +161,26 @@ describe('the directory of providers', () => {
                 upstream.json(res, 200, engine);
             } else if (target.pathname.endsWith('/productOffering')) {
                 const honoured = target.searchParams.get('relatedParty.role*') !== null;
-                upstream.json(res, offersFail ? 500 : 200, JSON.stringify(offersFail ? {} : OFFERS.filter((offer) => !honoured || !offer.relatedParty.some((party) => party.role === 'Buyer'))));
+                upstream.json(
+                    res,
+                    offersFail ? 500 : 200,
+                    JSON.stringify(
+                        offersFail
+                            ? {}
+                            : OFFERS.filter(
+                                  (offer) => !honoured || !offer.relatedParty.some((party) => party.role === 'Buyer')
+                              )
+                    )
+                );
             } else if (target.pathname.endsWith('/organization')) {
                 const ids = target.searchParams.get('id')?.split(',');
-                upstream.json(res, 200, JSON.stringify(ORGANISATIONS.filter((organisation) => ids === undefined || ids.includes(organisation.id))));
+                upstream.json(
+                    res,
+                    200,
+                    JSON.stringify(
+                        ORGANISATIONS.filter((organisation) => ids === undefined || ids.includes(organisation.id))
+                    )
+                );
             } else {
                 upstream.json(res, 404, '{}');
             }
@@ -166,7 +199,9 @@ describe('the directory of providers', () => {
         const second = await get('/party/organization?lifecycleStatus=Launched&offset=2&limit=2');
         expect(await names(second)).toEqual(['Zeta']);
         expect(second.headers.get('x-total-count')).toBe('3');
-        expect(await names(await get('/party/organization?lifecycleStatus=Launched&offset=0&limit=2&sort=-tradingName'))).toEqual(['Zeta', 'Mid']);
+        expect(
+            await names(await get('/party/organization?lifecycleStatus=Launched&offset=0&limit=2&sort=-tradingName'))
+        ).toEqual(['Zeta', 'Mid']);
         const beyond = await get('/party/organization?lifecycleStatus=launched&offset=6&limit=2');
         expect(await beyond.json()).toEqual([]);
         expect(beyond.headers.get('x-total-count')).toBe('3');
@@ -175,7 +210,11 @@ describe('the directory of providers', () => {
     it('asks for what the portal asked of each organisation, and for the offerings that anybody may read', async () => {
         await get('/party/organization?lifecycleStatus=Launched&offset=0&limit=2&fields=id,tradingName');
         const [offers] = offerQueries();
-        expect(Object.fromEntries(offers?.search ?? [])).toMatchObject({ lifecycleStatus: 'Launched', fields: 'relatedParty', 'relatedParty.role*': '^(?!Buyer$).*$' });
+        expect(Object.fromEntries(offers?.search ?? [])).toMatchObject({
+            lifecycleStatus: 'Launched',
+            fields: 'relatedParty',
+            'relatedParty.role*': '^(?!Buyer$).*$'
+        });
         const page = asked.filter((request) => request.path.endsWith('/organization')).at(-1);
         expect(page?.search.get('id')).toBe('org-a,org-c');
         expect(page?.search.get('fields')).toBe('id,tradingName');
@@ -216,16 +255,27 @@ describe('the directory of providers', () => {
         });
 
         beforeAll(async () => {
-            withEngine = await serve({ BAE_SEARCH__ENABLED: 'true', BAE_UPSTREAMS__SEARCH__HOST: '127.0.0.1', BAE_UPSTREAMS__SEARCH__PORT: String(upstream.port) });
+            withEngine = await serve({
+                BAE_SEARCH__ENABLED: 'true',
+                BAE_UPSTREAMS__SEARCH__HOST: '127.0.0.1',
+                BAE_UPSTREAMS__SEARCH__PORT: String(upstream.port)
+            });
         });
 
         it('is what the engine finds, in its order, paged by the engine', async () => {
             engine = JSON.stringify([{ id: 'org-b' }, { id: 'org-a' }]);
-            const res = await call('/party/organization?lifecycleStatus=Launched&keyword=cloud%20x&offset=2&limit=2&fields=id,tradingName', { base: withEngine });
+            const res = await call(
+                '/party/organization?lifecycleStatus=Launched&keyword=cloud%20x&offset=2&limit=2&fields=id,tradingName',
+                { base: withEngine }
+            );
             expect(await names(res)).toEqual(['Zeta', 'Alpha']);
             const searched = asked.find((request) => request.path.startsWith('/api/searchOrganizations'));
             expect(searched).toMatchObject({ method: 'POST', path: '/api/searchOrganizations/cloud%20x' });
-            expect(Object.fromEntries(searched?.search ?? [])).toEqual({ page: '1', size: '2', considerAllOrgs: 'false' });
+            expect(Object.fromEntries(searched?.search ?? [])).toEqual({
+                page: '1',
+                size: '2',
+                considerAllOrgs: 'false'
+            });
             const page = asked.filter((request) => request.path.endsWith('/organization')).at(-1);
             expect(page?.search.get('id')).toBe('org-b,org-a');
             expect(page?.search.get('fields')).toBe('id,tradingName');
@@ -293,7 +343,13 @@ describe('GET /party/individual/:id', () => {
         const res = await call('/party/individual/p-bob', { headers: LOGGED_IN });
 
         expect(res.status).toBe(200);
-        expect(await res.json()).toEqual({ id: 'p-bob', href: 'p-bob', '@type': 'Individual', givenName: 'Bob', familyName: 'Builder' });
+        expect(await res.json()).toEqual({
+            id: 'p-bob',
+            href: 'p-bob',
+            '@type': 'Individual',
+            givenName: 'Bob',
+            familyName: 'Builder'
+        });
         expect(res.headers.get('cache-control')).toBe('private, no-store');
     });
 
@@ -328,13 +384,22 @@ describe('GET /party/individual/:id', () => {
 
 describe('PATCH /party/individual/:id', () => {
     const patch = (body: string, headers: Record<string, string> = LOGGED_IN, id = 'p-ana', base?: string) =>
-        call(`/party/individual/${id}`, { method: 'PATCH', headers: { ...JSON_HEADERS, ...headers }, body, ...(base === undefined ? {} : { base }) });
+        call(`/party/individual/${id}`, {
+            method: 'PATCH',
+            headers: { ...JSON_HEADERS, ...headers },
+            body,
+            ...(base === undefined ? {} : { base })
+        });
 
     it('changes the individual themselves, without id and href', async () => {
         const res = await patch('{"id":"p-victim","href":"x","givenName":"Ana"}');
 
         expect(res.status).toBe(200);
-        expect(upstream.seen).toMatchObject({ method: 'PATCH', url: `${BASE}/individual/p-ana`, body: '{"givenName":"Ana"}' });
+        expect(upstream.seen).toMatchObject({
+            method: 'PATCH',
+            url: `${BASE}/individual/p-ana`,
+            body: '{"givenName":"Ana"}'
+        });
     });
 
     it('sends what it checked, not a second copy of a key', async () => {
@@ -377,7 +442,9 @@ describe('PATCH /party/individual/:id', () => {
     });
 
     it('is private', async () => {
-        expect((await call('/party/individual/p-ana', { method: 'PATCH', headers: JSON_HEADERS, body: '{}' })).status).toBe(401);
+        expect(
+            (await call('/party/individual/p-ana', { method: 'PATCH', headers: JSON_HEADERS, body: '{}' })).status
+        ).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
 });
@@ -387,7 +454,11 @@ describe('PATCH /party/organization/:id', () => {
         call(`/party/organization/${id}`, { method: 'PATCH', headers: { ...JSON_HEADERS, ...headers }, body });
 
     it('changes the organisation, for its administrator', async () => {
-        const body = JSON.stringify({ tradingName: 'Acme', contactMedium: [PHONE('+34612345678')], partyCharacteristic: [{ name: 'country', value: 'ES' }] });
+        const body = JSON.stringify({
+            tradingName: 'Acme',
+            contactMedium: [PHONE('+34612345678')],
+            partyCharacteristic: [{ name: 'country', value: 'ES' }]
+        });
         const res = await patch(body);
 
         expect(res.status).toBe(200);
@@ -408,11 +479,21 @@ describe('PATCH /party/organization/:id', () => {
     it.each([
         ['contact media that are not a list', { contactMedium: {} }, 400, 'Invalid contactMedium format'],
         ['a medium that is null', { contactMedium: [null] }, 400, 'Invalid contactMedium format'],
-        ['a telephone with no number', { contactMedium: [{ mediumType: 'TelephoneNumber' }] }, 422, 'Invalid phone number'],
+        [
+            'a telephone with no number',
+            { contactMedium: [{ mediumType: 'TelephoneNumber' }] },
+            422,
+            'Invalid phone number'
+        ],
         ['a telephone that is not valid', { contactMedium: [PHONE('12')] }, 422, 'Invalid phone number'],
         ['characteristics that are not a list', { partyCharacteristic: {} }, 400, 'Invalid partyCharacteristic format'],
         ['a characteristic that is null', { partyCharacteristic: [null] }, 400, 'Invalid partyCharacteristic format'],
-        ['a country of three letters', { partyCharacteristic: [{ name: 'country', value: 'ESP' }] }, 422, 'Invalid country code'],
+        [
+            'a country of three letters',
+            { partyCharacteristic: [{ name: 'country', value: 'ESP' }] },
+            422,
+            'Invalid country code'
+        ],
         ['a country with no value', { partyCharacteristic: [{ name: 'country' }] }, 422, 'Invalid country code']
     ])('refuses %s and does not call the upstream', async (_name, changes, status, error) => {
         const res = await patch(JSON.stringify(changes));
@@ -422,7 +503,9 @@ describe('PATCH /party/organization/:id', () => {
     });
 
     it('is private', async () => {
-        expect((await call('/party/organization/p-acme', { method: 'PATCH', headers: JSON_HEADERS, body: '{}' })).status).toBe(401);
+        expect(
+            (await call('/party/organization/p-acme', { method: 'PATCH', headers: JSON_HEADERS, body: '{}' })).status
+        ).toBe(401);
         expect(upstream.seen).toBeUndefined();
     });
 });
@@ -442,7 +525,11 @@ describe('the rest of /party', () => {
         ['GET', '/other'],
         ['GET', '']
     ])('%s %s is not found, and nothing is written', async (method, path) => {
-        const res = await call(`/party${path}`, { method, headers: as(AS_ORGANISATION, JSON_HEADERS), ...(method === 'GET' ? {} : { body: '{"givenName":"x"}' }) });
+        const res = await call(`/party${path}`, {
+            method,
+            headers: as(AS_ORGANISATION, JSON_HEADERS),
+            ...(method === 'GET' ? {} : { body: '{"givenName":"x"}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(upstream.seen).toBeUndefined();

@@ -26,7 +26,9 @@ export class StatsController {
 
     @Get('provider/:organizationId')
     @UseGuards(OwnPartyGuard)
-    provider(@Param('organizationId', ResourceIdPipe) organizationId: string): Promise<Record<string, LifecycleCounts>> {
+    provider(
+        @Param('organizationId', ResourceIdPipe) organizationId: string
+    ): Promise<Record<string, LifecycleCounts>> {
         return this.providers.of(organizationId);
     }
 

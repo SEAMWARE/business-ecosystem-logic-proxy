@@ -86,7 +86,11 @@ describe('start', () => {
         expect(server.headersTimeout).toBe(70_000);
         await app.close();
 
-        const short = await start({ env: await envFor({ BAE_HTTP__KEEP_ALIVE_TIMEOUT_MS: '3000' }), rootModule: TestRootModule, logStream });
+        const short = await start({
+            env: await envFor({ BAE_HTTP__KEEP_ALIVE_TIMEOUT_MS: '3000' }),
+            rootModule: TestRootModule,
+            logStream
+        });
         const shortServer = short.app.getHttpServer() as Server;
         expect(shortServer.keepAliveTimeout).toBe(3_000);
         expect(shortServer.headersTimeout).toBe(60_000);
@@ -129,12 +133,15 @@ describe('start', () => {
 
         const get = (path: string): Promise<{ body: string; protocol: string | null }> =>
             new Promise((resolve, reject) => {
-                const req = httpsRequest({ host: '127.0.0.1', port, path, ca: cert, servername: 'localhost' }, (res) => {
-                    const protocol = (res.socket as TLSSocket).getProtocol();
-                    let body = '';
-                    res.on('data', (chunk: Buffer) => (body += chunk.toString()));
-                    res.on('end', () => resolve({ body, protocol }));
-                });
+                const req = httpsRequest(
+                    { host: '127.0.0.1', port, path, ca: cert, servername: 'localhost' },
+                    (res) => {
+                        const protocol = (res.socket as TLSSocket).getProtocol();
+                        let body = '';
+                        res.on('data', (chunk: Buffer) => (body += chunk.toString()));
+                        res.on('end', () => resolve({ body, protocol }));
+                    }
+                );
                 req.on('error', reject);
                 req.end();
             });
@@ -156,7 +163,9 @@ describe('start', () => {
     it('logs a fatal error and rethrows when the application fails to start', async () => {
         const { lines, logStream } = capture();
 
-        await expect(start({ env: await envFor(), rootModule: FailingRootModule, logStream })).rejects.toThrow('ENOTFOUND mongo');
+        await expect(start({ env: await envFor(), rootModule: FailingRootModule, logStream })).rejects.toThrow(
+            'ENOTFOUND mongo'
+        );
 
         expect(lines.at(-1)).toMatchObject({ level: 'fatal', msg: 'The server could not start', context: 'Bootstrap' });
         expect(JSON.stringify(lines.at(-1))).toContain('ENOTFOUND mongo');

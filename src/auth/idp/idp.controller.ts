@@ -1,4 +1,17 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Delete,
+    Get,
+    HttpCode,
+    Param,
+    Post,
+    Put,
+    Query,
+    Res,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { DomainError } from '../../common/domain-error';
 import { BodyTextInterceptor } from '../../tmf/body-text.interceptor';
@@ -43,7 +56,10 @@ export class IdpController {
     @Put(':idpId')
     @HttpCode(200)
     async update(@Param('idpId') idpId: string, @Body(JsonObjectBodyPipe) body: string): Promise<void> {
-        await this.idps.update(idOf(idpId), parseRequest(idpChangeForm, JSON.parse(body), 'The identity provider is not correct'));
+        await this.idps.update(
+            idOf(idpId),
+            parseRequest(idpChangeForm, JSON.parse(body), 'The identity provider is not correct')
+        );
     }
 
     @Delete(':idpId')

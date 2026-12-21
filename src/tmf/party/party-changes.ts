@@ -28,7 +28,10 @@ export const validateOrganizationChanges = (changes: Record<string, unknown>): v
         if (!isRecord(characteristic)) {
             throw new DomainError('Invalid partyCharacteristic format', 400);
         }
-        if (characteristic['name'] === 'country' && (typeof characteristic['value'] !== 'string' || characteristic['value'].length !== 2)) {
+        if (
+            characteristic['name'] === 'country' &&
+            (typeof characteristic['value'] !== 'string' || characteristic['value'].length !== 2)
+        ) {
             throw new DomainError('Invalid country code', 422);
         }
     }

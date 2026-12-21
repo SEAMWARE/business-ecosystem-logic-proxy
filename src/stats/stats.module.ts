@@ -13,6 +13,12 @@ import { TmfReader } from './tmf-reader';
 @Module({
     imports: [HttpClientModule, MongooseModule.forFeature([{ name: StatsEntry.name, schema: StatsEntrySchema }])],
     controllers: [StatsController],
-    providers: [{ provide: StatsStore, useClass: MongooseStatsStore }, TmfReader, StatsReader, StatsService, ProviderStats]
+    providers: [
+        { provide: StatsStore, useClass: MongooseStatsStore },
+        TmfReader,
+        StatsReader,
+        StatsService,
+        ProviderStats
+    ]
 })
 export class StatsModule {}

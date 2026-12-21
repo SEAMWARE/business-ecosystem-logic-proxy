@@ -10,7 +10,10 @@ export class OfferingLaunchController {
 
     @Header('Cache-Control', 'no-store')
     @Get(':id/launch')
-    check(@Param('id', ResourceIdPipe) id: string, @Req() req: Request): Promise<{ canBeLaunched: boolean; errors: readonly string[] }> {
+    check(
+        @Param('id', ResourceIdPipe) id: string,
+        @Req() req: Request
+    ): Promise<{ canBeLaunched: boolean; errors: readonly string[] }> {
         return this.offerings.launchCheck(req, id);
     }
 }

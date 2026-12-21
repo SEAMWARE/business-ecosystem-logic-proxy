@@ -7,7 +7,6 @@ import type { AppConfig } from '../config/config.schema';
 import { PACKAGE_VERSION } from '../version/package-version';
 import { enterRequest } from './request-id';
 
-
 const REDACT_PATHS = [
     'req.headers.authorization',
     'req.headers.cookie',

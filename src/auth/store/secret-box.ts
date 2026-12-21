@@ -17,7 +17,12 @@ export class SecretBox {
         const iv = randomBytes(12);
         const cipher = createCipheriv('aes-256-gcm', this.key, iv);
         const encrypted = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-        return [VERSION, iv.toString('base64'), cipher.getAuthTag().toString('base64'), encrypted.toString('base64')].join('.');
+        return [
+            VERSION,
+            iv.toString('base64'),
+            cipher.getAuthTag().toString('base64'),
+            encrypted.toString('base64')
+        ].join('.');
     }
 
     /** The text, or undefined when it was not sealed with this secret (it was changed) or has been altered. */
@@ -29,7 +34,9 @@ export class SecretBox {
         try {
             const decipher = createDecipheriv('aes-256-gcm', this.key, Buffer.from(iv, 'base64'));
             decipher.setAuthTag(Buffer.from(tag, 'base64'));
-            return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64')), decipher.final()]).toString('utf8');
+            return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64')), decipher.final()]).toString(
+                'utf8'
+            );
         } catch {
             return undefined;
         }

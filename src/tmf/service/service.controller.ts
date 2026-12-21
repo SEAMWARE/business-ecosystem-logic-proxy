@@ -33,7 +33,12 @@ export class ServiceController {
     }
 
     @Patch('serviceSpecification/:id')
-    update(@Param('id', ResourceIdPipe) id: string, @Body(JsonBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    update(
+        @Param('id', ResourceIdPipe) id: string,
+        @Body(JsonBodyPipe) body: string,
+        @Req() req: Request,
+        @Res() res: Response
+    ): Promise<void> {
         return this.specifications.update(req, res, id, body);
     }
 

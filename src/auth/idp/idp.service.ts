@@ -30,7 +30,7 @@ type IdpData = Pick<Idp, keyof Idp>;
 
 @Injectable()
 export class IdpService implements OnApplicationBootstrap {
-    private keys: { keyPem: string, certificatePem: string } | undefined;
+    private keys: { keyPem: string; certificatePem: string } | undefined;
 
     constructor(
         private readonly idps: IdpRepository,
@@ -64,10 +64,7 @@ export class IdpService implements OnApplicationBootstrap {
             try {
                 this.register(idp);
             } catch (error) {
-                this.logger.error(
-                    { idpId: idp.idpId, err: error },
-                    'An identity provider could not be loaded'
-                );
+                this.logger.error({ idpId: idp.idpId, err: error }, 'An identity provider could not be loaded');
             }
         }
     }
@@ -153,7 +150,7 @@ export class IdpService implements OnApplicationBootstrap {
         }
     }
 
-    private settings(): { eori: string, tokenKey: string, tokenCrt: string } {
+    private settings(): { eori: string; tokenKey: string; tokenCrt: string } {
         const { enabled, eori, tokenKey, tokenCrt } = this.config.auth.externalLogin;
         if (!enabled || eori === undefined || tokenKey === undefined || tokenCrt === undefined) {
             throw new NotFoundError('Not found');

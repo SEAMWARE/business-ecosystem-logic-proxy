@@ -21,7 +21,11 @@ export class CartController {
     }
 
     @Post('item')
-    async add(@Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ status: string }> {
+    async add(
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res({ passthrough: true }) res: Response
+    ): Promise<{ status: string }> {
         const id = await this.cart.add(userOf(req), body);
         res.status(201).setHeader('location', `${ITEMS}/${encodeURIComponent(id)}`);
         return { status: 'ok' };

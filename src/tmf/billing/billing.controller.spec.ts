@@ -16,7 +16,13 @@ class Root {}
 
 const TARGET = '/tmf-api/customerBillManagement/v4';
 const JSON_HEADERS = { 'content-type': 'application/json' };
-const BUYER = JSON.stringify({ id: 'b-1', relatedParty: [{ id: 'p-ana', role: 'Buyer' }, { id: 'p-shop', role: 'Seller' }] });
+const BUYER = JSON.stringify({
+    id: 'b-1',
+    relatedParty: [
+        { id: 'p-ana', role: 'Buyer' },
+        { id: 'p-shop', role: 'Seller' }
+    ]
+});
 
 let app: NestExpressApplication;
 let url: string;
@@ -30,7 +36,10 @@ const answerWith = (status: number, body: string): void =>
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -49,12 +58,18 @@ beforeEach(() => {
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: { ...LOGGED_IN, ...init.headers }, ...(init.body === undefined ? {} : { body: init.body }) });
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: { ...LOGGED_IN, ...init.headers },
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const sentQuery = (): [string, string][] => [...new URL(`http://x${upstream.seen?.url ?? ''}`).searchParams.entries()];
 
 describe('GET /billing/customerBill, the list', () => {
     it('is the list of the caller as the customer: the filters go on, then the party and its role', async () => {
-        const res = await call('/billing/customerBill?limit=1000&offset=0&state=settled,new&relatedParty.id=p-victim&relatedParty.role=buyer');
+        const res = await call(
+            '/billing/customerBill?limit=1000&offset=0&state=settled,new&relatedParty.id=p-victim&relatedParty.role=buyer'
+        );
         expect(res.status).toBe(200);
         expect(upstream.seen?.url?.startsWith(`${TARGET}/customerBill?`)).toBe(true);
         expect(sentQuery()).toEqual([
@@ -137,7 +152,11 @@ describe('GET /billing/customerBill/:id', () => {
 
 describe('PATCH /billing/customerBill/:id', () => {
     it('changes the name of a bill of the caller and sends nothing else on', async () => {
-        const res = await call('/billing/customerBill/b-1', { method: 'PATCH', headers: JSON_HEADERS, body: '{"billNo":"March"}' });
+        const res = await call('/billing/customerBill/b-1', {
+            method: 'PATCH',
+            headers: JSON_HEADERS,
+            body: '{"billNo":"March"}'
+        });
         expect(res.status).toBe(200);
         expect(requests.map((request) => request.method)).toEqual(['GET', 'PATCH']);
         expect(upstream.seen?.url).toBe(`${TARGET}/customerBill/b-1`);
@@ -160,14 +179,22 @@ describe('PATCH /billing/customerBill/:id', () => {
 
     it('is refused to somebody who is not a party of the bill, and nothing is changed', async () => {
         answerWith(200, JSON.stringify({ id: 'b-1', relatedParty: [{ id: 'p-other', role: 'Buyer' }] }));
-        const res = await call('/billing/customerBill/b-1', { method: 'PATCH', headers: JSON_HEADERS, body: '{"billNo":"March"}' });
+        const res = await call('/billing/customerBill/b-1', {
+            method: 'PATCH',
+            headers: JSON_HEADERS,
+            body: '{"billNo":"March"}'
+        });
         expect(res.status).toBe(403);
         expect(requests.map((request) => request.method)).toEqual(['GET']);
     });
 
     it('passes on the answer to the read when it is not a success', async () => {
         answerWith(404, '{"error":"missing"}');
-        const res = await call('/billing/customerBill/b-1', { method: 'PATCH', headers: JSON_HEADERS, body: '{"billNo":"March"}' });
+        const res = await call('/billing/customerBill/b-1', {
+            method: 'PATCH',
+            headers: JSON_HEADERS,
+            body: '{"billNo":"March"}'
+        });
         expect(res.status).toBe(404);
         expect(requests.map((request) => request.method)).toEqual(['GET']);
     });
@@ -177,7 +204,10 @@ describe('GET /billing/appliedCustomerBillingRate', () => {
     it('gives the rates of a bill to a party of it, with the bill and the page only', async () => {
         const res = await call('/billing/appliedCustomerBillingRate?bill.id=b-1&limit=10&offset=0');
         expect(res.status).toBe(200);
-        expect(requests.map((request) => request.url)).toEqual([`${TARGET}/customerBill/b-1`, `${TARGET}/appliedCustomerBillingRate?bill.id=b-1&limit=10&offset=0`]);
+        expect(requests.map((request) => request.url)).toEqual([
+            `${TARGET}/customerBill/b-1`,
+            `${TARGET}/appliedCustomerBillingRate?bill.id=b-1&limit=10&offset=0`
+        ]);
     });
 
     it('refuses the rates of the bill of somebody else', async () => {
@@ -187,13 +217,18 @@ describe('GET /billing/appliedCustomerBillingRate', () => {
         expect(requests).toHaveLength(1);
     });
 
-    it.each(['', '?limit=5', '?bill.id=a%20b', '?bill.id=b-1&relatedParty=p-victim', '?bill.id=b-1&bill.id=b-2', '?bill.id=b-1&limit=-1', '?bill.id=b-1&sort=date'])(
-        'refuses the query %j and does not call the upstream',
-        async (query) => {
-            expect((await call(`/billing/appliedCustomerBillingRate${query}`)).status).toBe(400);
-            expect(upstream.seen).toBeUndefined();
-        }
-    );
+    it.each([
+        '',
+        '?limit=5',
+        '?bill.id=a%20b',
+        '?bill.id=b-1&relatedParty=p-victim',
+        '?bill.id=b-1&bill.id=b-2',
+        '?bill.id=b-1&limit=-1',
+        '?bill.id=b-1&sort=date'
+    ])('refuses the query %j and does not call the upstream', async (query) => {
+        expect((await call(`/billing/appliedCustomerBillingRate${query}`)).status).toBe(400);
+        expect(upstream.seen).toBeUndefined();
+    });
 });
 
 describe('the rest of /billing', () => {
@@ -204,7 +239,10 @@ describe('the rest of /billing', () => {
         ['GET', '/billing/other'],
         ['GET', '/billing']
     ])('is closed: %s %s', async (method, path) => {
-        const res = await call(path, { method, ...(method === 'GET' || method === 'DELETE' ? {} : { headers: JSON_HEADERS, body: '{}' }) });
+        const res = await call(path, {
+            method,
+            ...(method === 'GET' || method === 'DELETE' ? {} : { headers: JSON_HEADERS, body: '{}' })
+        });
         expect(res.status).toBe(404);
         expect(upstream.seen).toBeUndefined();
     });

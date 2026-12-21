@@ -19,7 +19,11 @@ export class CertificateController {
 
     @Patch(':specId')
     @HttpCode(200)
-    async upload(@Param('specId', ResourceIdPipe) specId: string, @Body(JsonObjectBodyPipe) body: string, @Req() req: Request): Promise<{ id: string }> {
+    async upload(
+        @Param('specId', ResourceIdPipe) specId: string,
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request
+    ): Promise<{ id: string }> {
         await this.certificates.upload(req, specId, body);
         return { id: specId };
     }

@@ -60,7 +60,11 @@ export class PartyRegistry {
 
     /** The trading name that TMForum has for the organisation known by `group`, if it has one. */
     async organizationName(group: string): Promise<string | undefined> {
-        const found = await this.upstream.json<unknown>({ upstream: PARTY, path: '/organization', query: { 'externalReference.name': group } });
+        const found = await this.upstream.json<unknown>({
+            upstream: PARTY,
+            path: '/organization',
+            query: { 'externalReference.name': group }
+        });
         const name = Array.isArray(found) ? (found[0] as Json | undefined)?.['tradingName'] : undefined;
         return typeof name === 'string' && name !== '' ? name : undefined;
     }
@@ -70,7 +74,9 @@ export class PartyRegistry {
      * has in each of them.
      */
     async organizationsFor(claims: IdentityClaims, individualId: string): Promise<ProfileOrganization[]> {
-        const parties = await Promise.all(claims.organizations.map((org) => this.organizations.run(org.id, () => this.findOrCreateOrganization(org))));
+        const parties = await Promise.all(
+            claims.organizations.map((org) => this.organizations.run(org.id, () => this.findOrCreateOrganization(org)))
+        );
         if (parties.length > 0) {
             const relatedParty = parties.map((party, index) => ({
                 id: idOf(party),
@@ -84,7 +90,11 @@ export class PartyRegistry {
     }
 
     private async findOrCreateIndividual(claims: IdentityClaims): Promise<string> {
-        const found = await this.upstream.json<unknown>({ upstream: PARTY, path: '/individual', query: { 'externalReference.name': claims.id } });
+        const found = await this.upstream.json<unknown>({
+            upstream: PARTY,
+            path: '/individual',
+            query: { 'externalReference.name': claims.id }
+        });
         const existing = Array.isArray(found) ? (found as unknown[])[0] : undefined;
         if (existing !== undefined) {
             const id = idOf(existing);
@@ -117,7 +127,11 @@ export class PartyRegistry {
     }
 
     private async findOrCreateOrganization(org: ProfileOrganization): Promise<Json> {
-        const found = await this.upstream.json<unknown>({ upstream: PARTY, path: '/organization', query: { 'externalReference.name': org.id } });
+        const found = await this.upstream.json<unknown>({
+            upstream: PARTY,
+            path: '/organization',
+            query: { 'externalReference.name': org.id }
+        });
         const existing = Array.isArray(found) ? (found[0] as Json | undefined) : undefined;
         const country = org.country ? normalizeCountry(org.country) : undefined;
 
@@ -127,18 +141,31 @@ export class PartyRegistry {
                 externalReference: [{ externalReferenceType: 'idm_id', name: org.id }],
                 ...(country === undefined ? {} : { partyCharacteristic: [{ name: 'country', value: country }] })
             });
-            this.logger.info({ organizationId: org.id, partyId: idOf(created) }, 'An organisation of a user was created');
+            this.logger.info(
+                { organizationId: org.id, partyId: idOf(created) },
+                'An organisation of a user was created'
+            );
             return created;
         }
 
-        const characteristics = Array.isArray(existing['partyCharacteristic']) ? (existing['partyCharacteristic'] as Json[]) : [];
+        const characteristics = Array.isArray(existing['partyCharacteristic'])
+            ? (existing['partyCharacteristic'] as Json[])
+            : [];
         if (country !== undefined && !characteristics.some((entry) => entry['name'] === 'country')) {
-            await this.send('PATCH', `/organization/${idOf(existing)}`, { partyCharacteristic: [...characteristics, { name: 'country', value: country }] });
+            await this.send('PATCH', `/organization/${idOf(existing)}`, {
+                partyCharacteristic: [...characteristics, { name: 'country', value: country }]
+            });
         }
         return existing;
     }
 
     private async send(method: string, path: string, body: Json): Promise<Json> {
-        return this.upstream.json<Json>({ upstream: PARTY, path, method, headers: JSON_HEADERS, body: JSON.stringify(body) });
+        return this.upstream.json<Json>({
+            upstream: PARTY,
+            path,
+            method,
+            headers: JSON_HEADERS,
+            body: JSON.stringify(body)
+        });
     }
 }

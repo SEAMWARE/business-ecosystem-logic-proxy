@@ -41,7 +41,12 @@ beforeAll(async () => {
     class ConfigStub {}
 
     const module = await Test.createTestingModule({
-        imports: [ConfigStub, LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }), MongoPersistenceModule, HealthModule]
+        imports: [
+            ConfigStub,
+            LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+            MongoPersistenceModule,
+            HealthModule
+        ]
     }).compile();
     app = module.createNestApplication();
     await app.init();

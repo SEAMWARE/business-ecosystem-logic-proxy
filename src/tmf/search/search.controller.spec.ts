@@ -43,7 +43,11 @@ beforeEach(() => {
 });
 
 const search = (body: string | undefined, headers: Record<string, string> = JSON_HEADERS, query = '?page=0&size=100') =>
-    fetch(`${url}/search-bck/api/searchOrganizations${query}`, { method: 'POST', headers, ...(body === undefined ? {} : { body }) });
+    fetch(`${url}/search-bck/api/searchOrganizations${query}`, {
+        method: 'POST',
+        headers,
+        ...(body === undefined ? {} : { body })
+    });
 
 describe('POST /search-bck/api/searchOrganizations', () => {
     it('sends the filters as they came, with the page and the size, to the search service', async () => {
@@ -86,12 +90,15 @@ describe('POST /search-bck/api/searchOrganizations', () => {
 });
 
 describe('the lists the search filters by', () => {
-    it.each(['categories', 'countries', 'complianceLevels'])('GET /search-bck/api/%s goes to the search service', async (name) => {
-        const res = await fetch(`${url}/search-bck/api/${name}`, { headers: LOGGED_IN });
-        expect(res.status).toBe(200);
-        expect(upstream.seen?.method).toBe('GET');
-        expect(upstream.seen?.url).toBe(`/api/${name}`);
-    });
+    it.each(['categories', 'countries', 'complianceLevels'])(
+        'GET /search-bck/api/%s goes to the search service',
+        async (name) => {
+            const res = await fetch(`${url}/search-bck/api/${name}`, { headers: LOGGED_IN });
+            expect(res.status).toBe(200);
+            expect(upstream.seen?.method).toBe('GET');
+            expect(upstream.seen?.url).toBe(`/api/${name}`);
+        }
+    );
 
     it.each(['categories', 'countries', 'complianceLevels'])('GET /search-bck/api/%s is private', async (name) => {
         expect((await fetch(`${url}/search-bck/api/${name}`)).status).toBe(401);
@@ -111,7 +118,11 @@ describe('the rest of /search-bck', () => {
         ['GET', '/search-bck/'],
         ['POST', '/search-bck']
     ])('%s %s is not found', async (method, path) => {
-        const res = await fetch(`${url}${path}`, { method, headers: JSON_HEADERS, ...(method === 'POST' ? { body: FILTERS } : {}) });
+        const res = await fetch(`${url}${path}`, {
+            method,
+            headers: JSON_HEADERS,
+            ...(method === 'POST' ? { body: FILTERS } : {})
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(upstream.seen).toBeUndefined();

@@ -10,8 +10,8 @@ import type { TmfProxy } from '../tmf-proxy';
 import { ServiceSpecifications } from './service-specifications';
 
 type Checks = {
-    beforeCreate: (req: Request, spec: object) => Promise<unknown>,
-    beforeUpdate: (req: Request, id: string, current: object, changes: object) => Promise<unknown>
+    beforeCreate: (req: Request, spec: object) => Promise<unknown>;
+    beforeUpdate: (req: Request, id: string, current: object, changes: object) => Promise<unknown>;
 };
 
 const setup = () => {

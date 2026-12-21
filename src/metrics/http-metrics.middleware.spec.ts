@@ -1,4 +1,14 @@
-import { Controller, ForbiddenException, Get, type INestApplication, Module, type NestModule, type MiddlewareConsumer, Param, UnauthorizedException } from '@nestjs/common';
+import {
+    Controller,
+    ForbiddenException,
+    Get,
+    type INestApplication,
+    Module,
+    type NestModule,
+    type MiddlewareConsumer,
+    Param,
+    UnauthorizedException
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HttpMetricsMiddleware } from './http-metrics.middleware';
@@ -25,7 +35,13 @@ class SampleController {
 const observed = vi.fn<(method: string, route: string, status: number, seconds: number) => void>();
 const authFailure = vi.fn<(status: number, api: string) => void>();
 
-@Module({ controllers: [SampleController], providers: [HttpMetricsMiddleware, { provide: MetricsService, useValue: { observeHttpRequest: observed, authFailure } }] })
+@Module({
+    controllers: [SampleController],
+    providers: [
+        HttpMetricsMiddleware,
+        { provide: MetricsService, useValue: { observeHttpRequest: observed, authFailure } }
+    ]
+})
 class SampleModule implements NestModule {
     configure(consumer: MiddlewareConsumer): void {
         consumer.apply(HttpMetricsMiddleware).forRoutes('*path');

@@ -1,4 +1,17 @@
-import { All, Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    All,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    HttpCode,
+    Param,
+    Post,
+    Req,
+    Res,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { NotFoundError } from '../common/domain-error';
 import { AdministratorGuard } from '../tmf/administrator.guard';
@@ -20,14 +33,21 @@ export class ComplianceController {
 
     @Post('certificate')
     @HttpCode(200)
-    async certificate(@Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<unknown> {
+    async certificate(
+        @Body(JsonObjectBodyPipe) body: string,
+        @Req() req: Request,
+        @Res({ passthrough: true }) res: Response
+    ): Promise<unknown> {
         const result = await this.compliance.requestCertificate(req, body);
         res.status(result.status);
         return result.body;
     }
 
     @Get('certificate/:specId')
-    status(@Param('specId', ResourceIdPipe) specId: string, @Req() req: Request): Promise<{ specId: string; inProgress: boolean; requestedAt?: Date }> {
+    status(
+        @Param('specId', ResourceIdPipe) specId: string,
+        @Req() req: Request
+    ): Promise<{ specId: string; inProgress: boolean; requestedAt?: Date }> {
         return this.compliance.status(req, specId);
     }
 

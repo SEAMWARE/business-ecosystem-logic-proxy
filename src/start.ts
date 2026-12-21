@@ -43,9 +43,15 @@ export const start = async (options: StartOptions): Promise<RunningServer> => {
 
     try {
         for (const { variable, key } of legacyVariables) {
-            logger.warn({ variable, key, replacement: envNameFor(key) }, 'Deprecated environment variable, still applied');
+            logger.warn(
+                { variable, key, replacement: envNameFor(key) },
+                'Deprecated environment variable, still applied'
+            );
         }
-        logger.info({ port: config.app.port, host: config.app.host, https: config.app.https.enabled }, 'Starting the server');
+        logger.info(
+            { port: config.app.port, host: config.app.host, https: config.app.https.enabled },
+            'Starting the server'
+        );
 
         const app = await createApp(options.rootModule, buildHttpsOptions(config.app.https));
         // The client address (req.ip) comes from X-Forwarded-For only for the proxies the configuration trusts
@@ -53,7 +59,10 @@ export const start = async (options: StartOptions): Promise<RunningServer> => {
         // one that is being closed and answers 502. Node needs the time to read the headers to be longer than that wait
         const server = app.getHttpServer() as Server;
         server.keepAliveTimeout = config.http.keepAliveTimeoutMs;
-        server.headersTimeout = Math.max(DEFAULT_HEADERS_TIMEOUT_MS, config.http.keepAliveTimeoutMs + HEADERS_MARGIN_MS);
+        server.headersTimeout = Math.max(
+            DEFAULT_HEADERS_TIMEOUT_MS,
+            config.http.keepAliveTimeoutMs + HEADERS_MARGIN_MS
+        );
         configureSecurity(app, config);
         const portal = portalDirOf(app);
         if (!hasPortal(portal)) {
@@ -61,7 +70,9 @@ export const start = async (options: StartOptions): Promise<RunningServer> => {
         }
         servePortal(app, portal);
         app.set('trust proxy', config.http.trustedProxies.length === 0 ? false : config.http.trustedProxies);
-        await (config.app.host === undefined ? app.listen(config.app.port) : app.listen(config.app.port, config.app.host));
+        await (config.app.host === undefined
+            ? app.listen(config.app.port)
+            : app.listen(config.app.port, config.app.host));
         logger.info({ port: config.app.port }, 'Server listening');
 
         return { app, logger, config };

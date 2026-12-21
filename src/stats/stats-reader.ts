@@ -20,7 +20,12 @@ export class StatsReader {
     ) {}
 
     async read(signal: AbortSignal): Promise<Figures> {
-        const offerings = await this.reader.all('tmforum.catalog', '/productOffering', { lifecycleStatus: 'Launched', fields: 'name,relatedParty' }, signal);
+        const offerings = await this.reader.all(
+            'tmforum.catalog',
+            '/productOffering',
+            { lifecycleStatus: 'Launched', fields: 'name,relatedParty' },
+            signal
+        );
         const services = offerings.flatMap((offering) => text(offering['name']) ?? []);
         const sellers = this.sellers(offerings);
         return { services, organizations: await this.organizations(sellers, signal) };

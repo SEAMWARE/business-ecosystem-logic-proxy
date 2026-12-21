@@ -14,7 +14,7 @@ const REFRESH_MS = 5000;
 @Injectable()
 export class AnalyticsSettings {
     private readonly logger = new Logger(AnalyticsSettings.name);
-    private cached: { value: AnalyticsConfig, expiresAt: number } | undefined;
+    private cached: { value: AnalyticsConfig; expiresAt: number } | undefined;
 
     constructor(
         private readonly documents: ConfigDocumentRepository,
@@ -38,7 +38,7 @@ export class AnalyticsSettings {
     }
 
     /** What the portal is given with its settings: where the analytics are and whether they are on. */
-    async forPortal(): Promise<{ analytics: string, analyticsEnabled: boolean }> {
+    async forPortal(): Promise<{ analytics: string; analyticsEnabled: boolean }> {
         const { analytics, analyticsEnabled } = await this.current();
         return { analytics, analyticsEnabled };
     }

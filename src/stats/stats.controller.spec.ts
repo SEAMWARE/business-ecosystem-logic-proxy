@@ -20,14 +20,18 @@ let app: NestExpressApplication;
 let url: string;
 let paths: string[];
 
-const call = (path: string, headers: Record<string, string> = {}, method = 'GET'): Promise<Response> => fetch(`${url}${path}`, { method, headers });
+const call = (path: string, headers: Record<string, string> = {}, method = 'GET'): Promise<Response> =>
+    fetch(`${url}${path}`, { method, headers });
 const settle = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 };
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -46,13 +50,32 @@ beforeEach(() => {
         const request = new URL(`http://x${upstream.seen?.url ?? ''}`);
         paths.push(`${request.pathname}${request.search}`);
         if (request.searchParams.get('relatedParty.id') !== null) {
-            return upstream.json(res, 200, JSON.stringify([{ lifecycleStatus: 'launched' }, { lifecycleStatus: 'Active' }, { lifecycleStatus: 'Draft' }, {}]));
+            return upstream.json(
+                res,
+                200,
+                JSON.stringify([
+                    { lifecycleStatus: 'launched' },
+                    { lifecycleStatus: 'Active' },
+                    { lifecycleStatus: 'Draft' },
+                    {}
+                ])
+            );
         }
         if (request.pathname.endsWith('/productOffering')) {
-            return upstream.json(res, 200, JSON.stringify([
-                { name: 'Offer A', relatedParty: [{ id: 'p-acme', role: 'Seller' }, { id: 'p-buyer', role: 'Buyer' }] },
-                { name: 'Offer B', relatedParty: [{ id: 'p-acme', role: 'seller' }] }
-            ]));
+            return upstream.json(
+                res,
+                200,
+                JSON.stringify([
+                    {
+                        name: 'Offer A',
+                        relatedParty: [
+                            { id: 'p-acme', role: 'Seller' },
+                            { id: 'p-buyer', role: 'Buyer' }
+                        ]
+                    },
+                    { name: 'Offer B', relatedParty: [{ id: 'p-acme', role: 'seller' }] }
+                ])
+            );
         }
         if (request.pathname.endsWith('/organization')) {
             return upstream.json(res, 200, JSON.stringify([{ id: 'p-acme', tradingName: 'Acme' }]));
@@ -68,8 +91,13 @@ describe('GET /stats', () => {
         expect(first.status).toBe(200);
         expect(await first.json()).toEqual({ services: [], organizations: [] });
         await settle();
-        expect(paths.some((path) => path.includes('/productOffering') && path.includes('lifecycleStatus=Launched'))).toBe(true);
-        expect(await (await call('/stats')).json()).toEqual({ services: ['Offer A', 'Offer B'], organizations: ['Acme'] });
+        expect(
+            paths.some((path) => path.includes('/productOffering') && path.includes('lifecycleStatus=Launched'))
+        ).toBe(true);
+        expect(await (await call('/stats')).json()).toEqual({
+            services: ['Offer A', 'Offer B'],
+            organizations: ['Acme']
+        });
     });
 
     it('asks for the organisations that sell, once each, and none of the buyers', async () => {
@@ -113,7 +141,14 @@ describe('GET /stats/provider/:organizationId', () => {
 
         expect(res.status).toBe(200);
         const counts = { Active: 1, Launched: 1, Retired: 0, Obsolete: 0 };
-        expect(await res.json()).toEqual({ productOffering: counts, catalog: counts, productSpecification: counts, serviceSpecification: counts, resourceSpecification: counts, usageSpecification: counts });
+        expect(await res.json()).toEqual({
+            productOffering: counts,
+            catalog: counts,
+            productSpecification: counts,
+            serviceSpecification: counts,
+            resourceSpecification: counts,
+            usageSpecification: counts
+        });
         expect(paths).toHaveLength(6);
     });
 

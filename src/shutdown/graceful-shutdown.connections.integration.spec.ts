@@ -46,7 +46,12 @@ beforeEach(async () => {
     signals = new EventEmitter();
     exit = vi.fn<(code: number) => void>();
     installGracefulShutdown(
-        { app, logger: { info: vi.fn(), fatal: vi.fn() }, timeoutMs: 10_000, server: app.getHttpServer() as http.Server },
+        {
+            app,
+            logger: { info: vi.fn(), fatal: vi.fn() },
+            timeoutMs: 10_000,
+            server: app.getHttpServer() as http.Server
+        },
         { signals: signals as unknown as NodeJS.Process, exit }
     );
 });

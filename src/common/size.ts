@@ -5,5 +5,7 @@ const SIZE = /^(\d+(?:\.\d+)?)\s*(b|kb|mb|gb)$/i;
 export const parseSize = (value: string): number | undefined => {
     const match = SIZE.exec(value.trim());
     const unit = match?.[2];
-    return match === null || unit === undefined ? undefined : Math.floor(Number(match[1]) * (UNITS[unit.toLowerCase()] ?? 1));
+    return match === null || unit === undefined
+        ? undefined
+        : Math.floor(Number(match[1]) * (UNITS[unit.toLowerCase()] ?? 1));
 };

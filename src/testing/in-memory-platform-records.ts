@@ -1,8 +1,17 @@
-import { DuplicateRecordError, PlatformRecords, type PlatformCollection, type PlatformRecord } from '../tmf/catalog/bootstrap/platform-records';
+import {
+    DuplicateRecordError,
+    PlatformRecords,
+    type PlatformCollection,
+    type PlatformRecord
+} from '../tmf/catalog/bootstrap/platform-records';
 
 /** Fake for the tests of the start-up; the ids of a collection are unique once it is asked to make them so, as in Mongo. */
 export class InMemoryPlatformRecords extends PlatformRecords {
-    readonly records: Record<PlatformCollection, PlatformRecord[]> = { defaultcatalog: [], systemcategory: [], supportpackagespec: [] };
+    readonly records: Record<PlatformCollection, PlatformRecord[]> = {
+        defaultcatalog: [],
+        systemcategory: [],
+        supportpackagespec: []
+    };
     private readonly unique = new Set<PlatformCollection>();
 
     list(collection: PlatformCollection): Promise<PlatformRecord[]> {

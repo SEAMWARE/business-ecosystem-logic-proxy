@@ -25,9 +25,18 @@ const MAX_DEPTH = 20;
 const categoriesQuery = z.strictObject({
     ...pagination,
     ...sorting(),
-    lifecycleStatus: z.string().regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/).optional(),
-    parentId: z.string().regex(/^[A-Za-z0-9:._-]{1,200}$/).optional(),
-    isRoot: z.string().regex(/^(true|false)$/).optional()
+    lifecycleStatus: z
+        .string()
+        .regex(/^[A-Za-z]{1,20}(,[A-Za-z]{1,20}){0,5}$/)
+        .optional(),
+    parentId: z
+        .string()
+        .regex(/^[A-Za-z0-9:._-]{1,200}$/)
+        .optional(),
+    isRoot: z
+        .string()
+        .regex(/^(true|false)$/)
+        .optional()
 });
 
 const RETIRED = ['retired', 'obsolete'];
@@ -56,7 +65,11 @@ export class Categories {
 
     list(req: Request, res: Response): Promise<void> {
         const params = queryParams(req.query, parseRequest(categoriesQuery, req.query, 'Invalid query'));
-        return this.proxy.forward(req, res, { upstream: 'tmforum.catalog', path: '/category', search: params.size === 0 ? '' : `?${params.toString()}` });
+        return this.proxy.forward(req, res, {
+            upstream: 'tmforum.catalog',
+            path: '/category',
+            search: params.size === 0 ? '' : `?${params.toString()}`
+        });
     }
 
     read(req: Request, res: Response, id: string): Promise<void> {
@@ -81,7 +94,14 @@ export class Categories {
             category['relatedParty'] = owner;
             category['@schemaLocation'] = this.config.catalog.partyLocation;
         }
-        const created = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/category', method: 'POST', body: JSON.stringify(category), ...AS_JSON, search: '' });
+        const created = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/category',
+            method: 'POST',
+            body: JSON.stringify(category),
+            ...AS_JSON,
+            search: ''
+        });
         if (created.status < 400 && shape.isRoot) {
             const stored = parseJson(created.body);
             await this.listInDefaultCatalog(req, isRecord(stored) ? stored : {}, 'created');
@@ -106,16 +126,29 @@ export class Categories {
         }
         const status = changes['lifecycleStatus'];
         if (status !== undefined && status !== null && !isValidStatusTransition(previous['lifecycleStatus'], status)) {
-            throw new DomainError(`Cannot transition from lifecycle status ${JSON.stringify(previous['lifecycleStatus'])} to ${JSON.stringify(status)}`, 400);
+            throw new DomainError(
+                `Cannot transition from lifecycle status ${JSON.stringify(previous['lifecycleStatus'])} to ${JSON.stringify(status)}`,
+                400
+            );
         }
         const shape = categoryShape(changes, previous, this.config.limits.nameLength);
         if (shape.needsChecks) {
             await this.assertPlace(req, shape, id);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(id), body: JSON.stringify(changes), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: this.path(id),
+            body: JSON.stringify(changes),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             const stored = parseJson(response.body);
-            if (isRecord(stored) && typeof stored['lifecycleStatus'] === 'string' && RETIRED.includes(stored['lifecycleStatus'].toLowerCase())) {
+            if (
+                isRecord(stored) &&
+                typeof stored['lifecycleStatus'] === 'string' &&
+                RETIRED.includes(stored['lifecycleStatus'].toLowerCase())
+            ) {
                 await this.unlistFromDefaultCatalog(req, id);
             }
         }
@@ -144,8 +177,17 @@ export class Categories {
         if (!shape.isRoot && shape.parentId !== null) {
             await this.assertParent(req, shape.parentId, own);
         }
-        const params = new URLSearchParams({ lifecycleStatus: 'Launched', name: shape.name, ...(shape.isRoot ? { isRoot: 'true' } : { parentId: shape.parentId ?? '' }) });
-        const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/category', method: 'GET', search: `?${params.toString()}` });
+        const params = new URLSearchParams({
+            lifecycleStatus: 'Launched',
+            name: shape.name,
+            ...(shape.isRoot ? { isRoot: 'true' } : { parentId: shape.parentId ?? '' })
+        });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.catalog',
+            path: '/category',
+            method: 'GET',
+            search: `?${params.toString()}`
+        });
         const same = parseJson(response.body);
         if (response.status >= 400 || !Array.isArray(same)) {
             throw new BadGatewayError('It was impossible to check if the provided category already exists');
@@ -161,7 +203,12 @@ export class Categories {
             if (next === own || depth > MAX_DEPTH) {
                 throw new DomainError('A category cannot be below itself', 400);
             }
-            const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: this.path(next), method: 'GET', search: '' });
+            const response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: this.path(next),
+                method: 'GET',
+                search: ''
+            });
             if (response.status === 404) {
                 throw new DomainError(`Invalid category with id: ${next}`, 400);
             }
@@ -189,7 +236,12 @@ export class Categories {
         if (listed.some((entry) => isRecord(entry) && entry['id'] === category['id'])) {
             return;
         }
-        await this.writeCatalog(req, catalogId, [...listed, { id: category['id'], href: category['href'], name: category['name'] }], left);
+        await this.writeCatalog(
+            req,
+            catalogId,
+            [...listed, { id: category['id'], href: category['href'], name: category['name'] }],
+            left
+        );
     }
 
     private async unlistFromDefaultCatalog(req: Request, id: string): Promise<void> {
@@ -208,7 +260,11 @@ export class Categories {
 
     private async readCatalog(req: Request, catalogId: string, left: string): Promise<Json> {
         try {
-            return await this.readOne(req, `/catalog/${encodeURIComponent(catalogId)}`, 'Missing default catalog in the system');
+            return await this.readOne(
+                req,
+                `/catalog/${encodeURIComponent(catalogId)}`,
+                'Missing default catalog in the system'
+            );
         } catch (error) {
             this.logger.warn({ catalogId, err: error }, 'The default catalog could not be read');
             throw new BadGatewayError(left);
@@ -218,7 +274,14 @@ export class Categories {
     private async writeCatalog(req: Request, catalogId: string, category: unknown[], left: string): Promise<void> {
         let response: UpstreamResponse;
         try {
-            response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: `/catalog/${encodeURIComponent(catalogId)}`, method: 'PATCH', body: JSON.stringify({ category }), ...AS_JSON, search: '' });
+            response = await this.proxy.send(req, {
+                upstream: 'tmforum.catalog',
+                path: `/catalog/${encodeURIComponent(catalogId)}`,
+                method: 'PATCH',
+                body: JSON.stringify({ category }),
+                ...AS_JSON,
+                search: ''
+            });
         } catch (error) {
             this.logger.warn({ catalogId, err: error }, 'The default catalog could not be changed');
             throw new BadGatewayError(left);

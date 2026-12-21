@@ -29,7 +29,9 @@ export class CatalogBootstrapService implements OnApplicationBootstrap, OnApplic
     onApplicationBootstrap(): void {
         const { enabled } = this.config.catalog.bootstrap;
         if (!enabled) {
-            this.logger.info('The start-up of the default catalog and the system categories is off (catalog.bootstrap.enabled)');
+            this.logger.info(
+                'The start-up of the default catalog and the system categories is off (catalog.bootstrap.enabled)'
+            );
             return;
         }
         const { catalog, auth } = this.config;
@@ -44,7 +46,10 @@ export class CatalogBootstrapService implements OnApplicationBootstrap, OnApplic
             this.records,
             this.api,
             this.api,
-            { info: (message) => this.logger.info(message), warn: (message, fields) => this.logger.warn({ ...fields }, message) }
+            {
+                info: (message) => this.logger.info(message),
+                warn: (message, fields) => this.logger.warn({ ...fields }, message)
+            }
         );
         void this.untilDone('Default catalog and system categories', async () => {
             const { defaultCatalogId, systemCategoryIds } = await bootstrap.ensure();
@@ -69,7 +74,10 @@ export class CatalogBootstrapService implements OnApplicationBootstrap, OnApplic
                 this.logger.info({ attempt }, `${name}: done`);
                 return;
             } catch (error) {
-                this.logger.warn({ attempt, delayMs: retryDelayMs, err: error }, `${name}: it could not be done, retrying`);
+                this.logger.warn(
+                    { attempt, delayMs: retryDelayMs, err: error },
+                    `${name}: it could not be done, retrying`
+                );
                 await this.wait(retryDelayMs);
             }
         }

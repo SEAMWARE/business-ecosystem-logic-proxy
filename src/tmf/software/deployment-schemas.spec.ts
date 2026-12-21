@@ -24,7 +24,7 @@ const helm = (): Record<string, unknown> => ({
         enforcedValues: 'image:\n  tag: 1.16.0'
     }
 });
-const lxc = (): { type: string, version: string, properties: Record<string, unknown> } => ({
+const lxc = (): { type: string; version: string; properties: Record<string, unknown> } => ({
     type: 'opennebula',
     version: '1.0',
     properties: {

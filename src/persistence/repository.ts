@@ -11,22 +11,22 @@ export type Filter<T> = { [K in keyof T]?: Extract<T[K], Scalar> | readonly Extr
 
 /** Base of every collection repository: an abstract class is the DI token, Mongoose and the fakes implement it. */
 export abstract class Repository<T extends object> {
-    abstract find(filter?: Filter<T>): Promise<T[]>
-    abstract findOne(filter: Filter<T>): Promise<T | undefined>
+    abstract find(filter?: Filter<T>): Promise<T[]>;
+    abstract findOne(filter: Filter<T>): Promise<T | undefined>;
     /** How many entities match; no filter counts them all. */
-    abstract count(filter?: Filter<T>): Promise<number>
-    abstract create(entity: T): Promise<T>
+    abstract count(filter?: Filter<T>): Promise<number>;
+    abstract create(entity: T): Promise<T>;
     /** Merges the fields into the first match; false when nothing matched. */
-    abstract updateOne(filter: Filter<T>, fields: Partial<T>): Promise<boolean>
+    abstract updateOne(filter: Filter<T>, fields: Partial<T>): Promise<boolean>;
     /** Returns how many entities were removed. */
-    abstract deleteMany(filter: Filter<T>): Promise<number>
+    abstract deleteMany(filter: Filter<T>): Promise<number>;
     /**
      * One page of what matches, in the order asked for, and how many match in all. Texts sort without regard to case; entities that
      * sort the same stay in the order they were made, so a page never repeats or skips one.
      */
-    abstract page(filter: Filter<T>, request: PageRequest<keyof T & string>): Promise<Page<T>>
+    abstract page(filter: Filter<T>, request: PageRequest<keyof T & string>): Promise<Page<T>>;
     /** The values that a field has among what matches, once each and in no particular order. */
-    abstract distinct<K extends keyof T & string>(field: K, filter?: Filter<T>): Promise<T[K][]>
+    abstract distinct<K extends keyof T & string>(field: K, filter?: Filter<T>): Promise<T[K][]>;
 }
 
 const isScalar = (value: unknown): value is Scalar =>

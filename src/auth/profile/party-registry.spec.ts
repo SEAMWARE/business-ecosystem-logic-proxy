@@ -1,7 +1,12 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service';
-import { UpstreamClient, UpstreamError, type UpstreamRequest, type UpstreamResponse } from '../../http-client/upstream-client';
+import {
+    UpstreamClient,
+    UpstreamError,
+    type UpstreamRequest,
+    type UpstreamResponse
+} from '../../http-client/upstream-client';
 import { PartyRegistry } from './party-registry';
 import type { IdentityClaims } from './user-profile';
 
@@ -25,14 +30,26 @@ class FakeParty extends UpstreamClient {
         const [, , id] = request.path.split('/');
         const method = request.method ?? 'GET';
         const body = typeof request.body === 'string' ? (JSON.parse(request.body) as Party) : {};
-        const reply = (payload: unknown): UpstreamResponse => ({ status: 200, headers: new Headers(), body: JSON.stringify(payload) });
+        const reply = (payload: unknown): UpstreamResponse => ({
+            status: 200,
+            headers: new Headers(),
+            body: JSON.stringify(payload)
+        });
 
         if (method === 'GET') {
             const wanted = request.query?.['externalReference.name'];
-            return reply(list.filter((party) => (party['externalReference'] as { name: string }[]).some((reference) => reference.name === wanted)));
+            return reply(
+                list.filter((party) =>
+                    (party['externalReference'] as { name: string }[]).some((reference) => reference.name === wanted)
+                )
+            );
         }
         if (method === 'POST') {
-            const party = { id: `urn:ngsi-ld:${kind}:${list.length + 1}`, href: `urn:ngsi-ld:${kind}:${list.length + 1}`, ...body };
+            const party = {
+                id: `urn:ngsi-ld:${kind}:${list.length + 1}`,
+                href: `urn:ngsi-ld:${kind}:${list.length + 1}`,
+                ...body
+            };
             list.push(party);
             return reply(party);
         }
@@ -42,11 +59,18 @@ class FakeParty extends UpstreamClient {
     }
 
     writes(): string[] {
-        return this.calls.filter((call) => call.method !== undefined && call.method !== 'GET').map((call) => `${call.method} ${call.path}`);
+        return this.calls
+            .filter((call) => call.method !== undefined && call.method !== 'GET')
+            .map((call) => `${call.method} ${call.path}`);
     }
 }
 
-const logger = { setContext: () => undefined, info: () => undefined, warn: () => undefined, debug: () => undefined } as unknown as PinoLogger;
+const logger = {
+    setContext: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    debug: () => undefined
+} as unknown as PinoLogger;
 const registry = (tmforum: FakeParty, editEnabled = true): PartyRegistry =>
     new PartyRegistry(tmforum, { party: { editEnabled } } as AppConfigService, logger);
 
@@ -56,7 +80,12 @@ describe('PartyRegistry: the individual', () => {
     it('creates the individual of a person that TMForum does not know, named after them', async () => {
         const tmforum = new FakeParty();
 
-        const id = await registry(tmforum).individualFor({ ...ana, givenName: 'Ana', familyName: 'López', language: 'es' });
+        const id = await registry(tmforum).individualFor({
+            ...ana,
+            givenName: 'Ana',
+            familyName: 'López',
+            language: 'es'
+        });
 
         expect(id).toBe('urn:ngsi-ld:individual:1');
         expect(tmforum.individuals[0]).toMatchObject({
@@ -71,7 +100,12 @@ describe('PartyRegistry: the individual', () => {
         const tmforum = new FakeParty();
 
         await registry(tmforum).individualFor(ana);
-        await registry(tmforum).individualFor({ ...ana, id: 'idm-bob', username: 'bob', displayName: undefined as never });
+        await registry(tmforum).individualFor({
+            ...ana,
+            id: 'idm-bob',
+            username: 'bob',
+            displayName: undefined as never
+        });
 
         expect(tmforum.individuals[0]).toMatchObject({ givenName: 'Ana López', familyName: 'Ana López' });
         expect(tmforum.individuals[1]).toMatchObject({ givenName: 'bob', familyName: 'bob' });
@@ -97,7 +131,11 @@ describe('PartyRegistry: the individual', () => {
         const tmforum = new FakeParty();
         const parties = registry(tmforum);
 
-        const ids = await Promise.all([parties.individualFor(ana), parties.individualFor(ana), parties.individualFor(ana)]);
+        const ids = await Promise.all([
+            parties.individualFor(ana),
+            parties.individualFor(ana),
+            parties.individualFor(ana)
+        ]);
 
         expect(new Set(ids).size).toBe(1);
         expect(tmforum.individuals).toHaveLength(1);
@@ -127,18 +165,37 @@ describe('PartyRegistry: the individual', () => {
 });
 
 describe('PartyRegistry: the organisations', () => {
-    const withOrganizations = (...organizations: IdentityClaims['organizations']): IdentityClaims => ({ ...ana, organizations });
+    const withOrganizations = (...organizations: IdentityClaims['organizations']): IdentityClaims => ({
+        ...ana,
+        organizations
+    });
 
     it('creates the organisations and tells the individual the role of the person in each', async () => {
         const tmforum = new FakeParty();
         const parties = registry(tmforum);
-        const claims = withOrganizations({ id: 'org-1', name: 'Acme', country: 'Spain', roles: [{ name: 'seller' }, { name: 'orgAdmin' }] });
+        const claims = withOrganizations({
+            id: 'org-1',
+            name: 'Acme',
+            country: 'Spain',
+            roles: [{ name: 'seller' }, { name: 'orgAdmin' }]
+        });
         const individual = await parties.individualFor(claims);
 
         const organizations = await parties.organizationsFor(claims, individual);
 
-        expect(organizations).toEqual([{ id: 'org-1', name: 'Acme', country: 'Spain', roles: [{ name: 'seller' }, { name: 'orgAdmin' }], partyId: 'urn:ngsi-ld:organization:1' }]);
-        expect(tmforum.organizations[0]).toMatchObject({ tradingName: 'Acme', partyCharacteristic: [{ name: 'country', value: 'ES' }] });
+        expect(organizations).toEqual([
+            {
+                id: 'org-1',
+                name: 'Acme',
+                country: 'Spain',
+                roles: [{ name: 'seller' }, { name: 'orgAdmin' }],
+                partyId: 'urn:ngsi-ld:organization:1'
+            }
+        ]);
+        expect(tmforum.organizations[0]).toMatchObject({
+            tradingName: 'Acme',
+            partyCharacteristic: [{ name: 'country', value: 'ES' }]
+        });
         expect(tmforum.individuals[0]).toMatchObject({
             relatedParty: [{ id: 'urn:ngsi-ld:organization:1', name: 'Acme', role: 'seller,orgAdmin' }]
         });
@@ -148,7 +205,12 @@ describe('PartyRegistry: the organisations', () => {
         const tmforum = new FakeParty();
         tmforum.organizations.push(
             { id: 'urn:ngsi-ld:organization:9', externalReference: [{ name: 'org-1' }], tradingName: 'Acme' },
-            { id: 'urn:ngsi-ld:organization:8', externalReference: [{ name: 'org-2' }], tradingName: 'Beta', partyCharacteristic: [{ name: 'country', value: 'FR' }] }
+            {
+                id: 'urn:ngsi-ld:organization:8',
+                externalReference: [{ name: 'org-2' }],
+                tradingName: 'Beta',
+                partyCharacteristic: [{ name: 'country', value: 'FR' }]
+            }
         );
         const parties = registry(tmforum);
         const claims = withOrganizations(
@@ -189,7 +251,11 @@ describe('PartyRegistry: the organisations', () => {
 describe('PartyRegistry: the name of an organisation', () => {
     it('gives the trading name that TMForum has, and nothing when it does not know the organisation', async () => {
         const tmforum = new FakeParty();
-        tmforum.organizations.push({ id: 'urn:ngsi-ld:organization:1', tradingName: 'Acme', externalReference: [{ name: 'group-1' }] });
+        tmforum.organizations.push({
+            id: 'urn:ngsi-ld:organization:1',
+            tradingName: 'Acme',
+            externalReference: [{ name: 'group-1' }]
+        });
         const parties = registry(tmforum);
         expect(await parties.organizationName('group-1')).toBe('Acme');
         expect(await parties.organizationName('group-2')).toBeUndefined();

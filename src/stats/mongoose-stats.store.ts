@@ -6,7 +6,8 @@ import { StatsStore, type Figures, type StoredFigures } from './stats.store';
 
 const DOCUMENT_ID = 'stats';
 
-const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []);
+const names = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
 
 @Injectable()
 export class MongooseStatsStore extends StatsStore {
@@ -28,6 +29,10 @@ export class MongooseStatsStore extends StatsStore {
     }
 
     async save(figures: Figures, computedAt: Date): Promise<void> {
-        await this.model.updateOne({ _id: DOCUMENT_ID }, { $set: { services: figures.services, organizations: figures.organizations, computedAt } }, { upsert: true, strict: false });
+        await this.model.updateOne(
+            { _id: DOCUMENT_ID },
+            { $set: { services: figures.services, organizations: figures.organizations, computedAt } },
+            { upsert: true, strict: false }
+        );
     }
 }

@@ -23,7 +23,7 @@ const spec = (extra: object = {}) =>
 
 let app: NestExpressApplication;
 let url: string;
-let seen: { method: string | undefined, url: string | undefined, body: string }[];
+let seen: { method: string | undefined; url: string | undefined; body: string }[];
 let current: string;
 let productSpecs: string;
 
@@ -68,7 +68,7 @@ beforeEach(() => {
     });
 });
 
-const call = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
+const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
     fetch(`${url}/service${path}`, {
         method: init.method ?? 'GET',
         headers: init.headers ?? {},

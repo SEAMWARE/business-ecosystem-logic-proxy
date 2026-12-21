@@ -28,13 +28,19 @@ export interface FilteredPagination {
     maxScanned: number;
 }
 
-export const encodeToken = (offset: number, fingerprint: string): string => Buffer.from(JSON.stringify({ offset, fingerprint } satisfies Token)).toString('base64url');
+export const encodeToken = (offset: number, fingerprint: string): string =>
+    Buffer.from(JSON.stringify({ offset, fingerprint } satisfies Token)).toString('base64url');
 
 export const decodeToken = (token: string): Token => {
     try {
         const decoded: unknown = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
         const { offset, fingerprint } = decoded as Partial<Token>;
-        if (typeof offset === 'number' && Number.isSafeInteger(offset) && offset >= 0 && (fingerprint === undefined || typeof fingerprint === 'string')) {
+        if (
+            typeof offset === 'number' &&
+            Number.isSafeInteger(offset) &&
+            offset >= 0 &&
+            (fingerprint === undefined || typeof fingerprint === 'string')
+        ) {
             return { offset, ...(fingerprint === undefined ? {} : { fingerprint }) };
         }
     } catch {
@@ -85,5 +91,7 @@ export const paginate = async (options: FilteredPagination): Promise<FilteredPag
         }
     }
     // A full page has a token even when the upstream ran out: the next request has to go on after what was read, not from the offset of the client
-    return exhausted && items.length < options.limit ? { items } : { items, token: encodeToken(offset, options.fingerprint) };
+    return exhausted && items.length < options.limit
+        ? { items }
+        : { items, token: encodeToken(offset, options.fingerprint) };
 };

@@ -7,7 +7,8 @@ import { isResourceId } from '../resource-id.pipe';
 /** The states a seller may give to an order item. */
 const ITEM_STATES = ['acknowledged', 'cancelled', 'completed', 'inProgress', 'pending', 'failed'];
 
-const count = (items: Record<string, unknown>[], state: string): number => items.filter((item) => item['state'] === state).length;
+const count = (items: Record<string, unknown>[], state: string): number =>
+    items.filter((item) => item['state'] === state).length;
 
 /**
  * The state of an order, which nobody sets: it follows from the states of its items. An order whose items have no state yet has none,
@@ -15,7 +16,11 @@ const count = (items: Record<string, unknown>[], state: string): number => items
  */
 export const orderState = (items: Record<string, unknown>[]): string | undefined => {
     for (const item of items) {
-        if (item['state'] !== undefined && item['state'] !== null && !(typeof item['state'] === 'string' && ITEM_STATES.includes(item['state']))) {
+        if (
+            item['state'] !== undefined &&
+            item['state'] !== null &&
+            !(typeof item['state'] === 'string' && ITEM_STATES.includes(item['state']))
+        ) {
             throw new DomainError('Bad item state', 400);
         }
     }
@@ -44,7 +49,8 @@ export const orderState = (items: Record<string, unknown>[]): string | undefined
     return count(items, 'pending') > 0 ? 'pending' : undefined;
 };
 
-const withoutState = (item: Record<string, unknown>): [string, unknown][] => Object.entries(item).filter(([name]) => name !== 'state');
+const withoutState = (item: Record<string, unknown>): [string, unknown][] =>
+    Object.entries(item).filter(([name]) => name !== 'state');
 
 /**
  * The items of an order once a seller has changed the state of some of them: the order has the same items it had, with the state
@@ -91,14 +97,24 @@ export const itemsWithStates = (
 };
 
 const sameNote = (first: unknown, second: unknown): boolean =>
-    isRecord(first) && isRecord(second) && first['text'] === second['text'] && first['date'] === second['date'] && first['author'] === second['author'];
+    isRecord(first) &&
+    isRecord(second) &&
+    first['text'] === second['text'] &&
+    first['date'] === second['date'] &&
+    first['author'] === second['author'];
 
 /**
  * The notes of an order after a note is added: the ones it has, untouched, and the new ones, which are written here. A list that drops
  * or repeats a note the order has is refused; a new note has its text from the client and nothing else (it is the caller's, as of now,
  * with an id that nobody else has).
  */
-export const notesWith = (previous: unknown, sent: unknown, author: string, now: Date, limits: { noteLength: number; notesPerRequest: number }): Record<string, unknown>[] => {
+export const notesWith = (
+    previous: unknown,
+    sent: unknown,
+    author: string,
+    now: Date,
+    limits: { noteLength: number; notesPerRequest: number }
+): Record<string, unknown>[] => {
     const kept = Array.isArray(previous) ? previous.filter(isRecord) : [];
     if (!Array.isArray(sent) || !sent.every(isRecord)) {
         throw new DomainError('The notes must be a list of notes', 400);
@@ -118,7 +134,8 @@ export const notesWith = (previous: unknown, sent: unknown, author: string, now:
         if (typeof text !== 'string' || text.trim() === '' || text.length > limits.noteLength) {
             throw new DomainError(`A note has a text of at most ${limits.noteLength} characters`, 422);
         }
-        const noteId = typeof id === 'string' && isResourceId(id) && !ids.has(id) ? id : `urn:ngsi-ld:note:${randomUUID()}`;
+        const noteId =
+            typeof id === 'string' && isResourceId(id) && !ids.has(id) ? id : `urn:ngsi-ld:note:${randomUUID()}`;
         ids.add(noteId);
         return { id: noteId, author, text, date: now.toISOString() };
     });
@@ -127,4 +144,10 @@ export const notesWith = (previous: unknown, sent: unknown, author: string, now:
 
 /** The notes in the order they were written. */
 export const sortedByDate = (notes: unknown): unknown[] =>
-    Array.isArray(notes) ? notes.toSorted((first, second) => Date.parse(String(isRecord(first) ? first['date'] : '')) - Date.parse(String(isRecord(second) ? second['date'] : ''))) : [];
+    Array.isArray(notes)
+        ? notes.toSorted(
+              (first, second) =>
+                  Date.parse(String(isRecord(first) ? first['date'] : '')) -
+                  Date.parse(String(isRecord(second) ? second['date'] : ''))
+          )
+        : [];

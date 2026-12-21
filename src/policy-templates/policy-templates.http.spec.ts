@@ -175,7 +175,7 @@ describe('/policyTemplates', () => {
         const odd = { 'odrl:uid': 'urn:uuid:1', nested: { $where: 'x', 'a.b': [1, { c: null }] } };
 
         const { id } = (await (await call('POST', '', LOGGED_IN, { name: 'Odd', odrl: odd })).json()) as {
-            id: string
+            id: string;
         };
 
         expect(await (await call('GET', `/${id}`)).json()).toMatchObject({ odrl: odd });
@@ -348,13 +348,13 @@ describe('/policyTemplates', () => {
 
 describe('/policyTemplates of the platform', () => {
     type View = {
-        id: string,
-        name: string,
-        scope: string,
-        editable: boolean,
-        readOnly: boolean,
-        enabled: boolean,
-        version: number
+        id: string;
+        name: string;
+        scope: string;
+        editable: boolean;
+        readOnly: boolean;
+        enabled: boolean;
+        version: number;
     };
     const json = async (response: Response): Promise<View> => (await response.json()) as View;
     const platform = async (name = 'Platform policy'): Promise<string> =>
@@ -550,14 +550,8 @@ describe('/policyTemplates of the platform', () => {
             ['DELETE', '/x']
         ] as const) {
             expect(
-                (
-                    await call(
-                        method,
-                        path,
-                        AS_PLATFORM,
-                        method === 'POST' ? { name: 'A', odrl: POLICY } : undefined
-                    )
-                ).status,
+                (await call(method, path, AS_PLATFORM, method === 'POST' ? { name: 'A', odrl: POLICY } : undefined))
+                    .status,
                 `${method} ${path}`
             ).toBe(403);
         }

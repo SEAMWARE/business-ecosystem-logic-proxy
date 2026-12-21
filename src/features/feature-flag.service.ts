@@ -33,7 +33,10 @@ export class FeatureFlagService {
      */
     async update(changes: Record<string, boolean>): Promise<Record<string, boolean>> {
         const features = (await this.documents.findById(FEATURE_FLAGS_DOCUMENT_ID))?.features;
-        const saved = typeof features === 'object' && features !== null && !Array.isArray(features) ? (features as Record<string, unknown>) : {};
+        const saved =
+            typeof features === 'object' && features !== null && !Array.isArray(features)
+                ? (features as Record<string, unknown>)
+                : {};
         const kept = Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'boolean'));
         await this.documents.upsert(FEATURE_FLAGS_DOCUMENT_ID, { features: { ...kept, ...changes } });
         this.cached = undefined;

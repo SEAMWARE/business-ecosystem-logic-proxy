@@ -26,7 +26,6 @@ const CLIENT_ERRORS = [400, 403, 409, 422];
 
 const jsonOf = (text: string): unknown => parseJson(text);
 
-
 /**
  * The product orders of the ordering API, as far as the portal uses them. An order is seen by the customer, who has all its items,
  * and by the sellers, who have the items of their own; a seller changes the state of their items and the state of the order follows
@@ -54,9 +53,17 @@ export class Orders {
     /** The orders of the caller, as the customer or as the seller (when the client asks for that role). */
     async list(req: Request, res: Response): Promise<void> {
         const asked = req.query['relatedParty.role'];
-        const role = typeof asked === 'string' && asked.toLowerCase() === this.roles.seller.toLowerCase() ? 'seller' : 'customer';
+        const role =
+            typeof asked === 'string' && asked.toLowerCase() === this.roles.seller.toLowerCase()
+                ? 'seller'
+                : 'customer';
         const search = `?${this.owned.query(req, { upstream: 'tmforum.ordering', path: '/productOrder', role, defaultSort: '-orderDate', refusal: 'You are not authorized to list the orders' }).toString()}`;
-        const response = await this.proxy.send(req, { upstream: 'tmforum.ordering', path: '/productOrder', method: 'GET', search });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.ordering',
+            path: '/productOrder',
+            method: 'GET',
+            search
+        });
         const orders = jsonOf(response.body);
         if (response.status >= 400) {
             this.proxy.reply(res, response, PRIVATE);
@@ -75,7 +82,12 @@ export class Orders {
 
     async read(req: Request, res: Response, id: string): Promise<void> {
         const partyId = callerParty(req, 'You are not authorized to retrieve the specified ordering');
-        const response = await this.proxy.send(req, { upstream: 'tmforum.ordering', path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.ordering',
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (response.status >= 400) {
             this.proxy.reply(res, response, PRIVATE);
             return;
@@ -103,7 +115,9 @@ export class Orders {
             return undefined;
         }
         const items = Array.isArray(order['productOrderItem']) ? order['productOrderItem'].filter(isRecord) : [];
-        const shown = customer ? items : items.filter((item) => isRelatedAs(item['product'], partyId, this.roles.seller));
+        const shown = customer
+            ? items
+            : items.filter((item) => isRelatedAs(item['product'], partyId, this.roles.seller));
         return { ...order, productOrderItem: shown, note: sortedByDate(order['note']) };
     }
 
@@ -150,14 +164,32 @@ export class Orders {
 
         const items = sent.map((item, index) => {
             const { state: _state, ...rest } = item;
-            const product = { ...(rest['product'] as Json), relatedParty: [customer, ...(sellersOfItem[index] ?? []).map((id) => ({ id, href: id, role: this.roles.seller }))] };
+            const product = {
+                ...(rest['product'] as Json),
+                relatedParty: [
+                    customer,
+                    ...(sellersOfItem[index] ?? []).map((id) => ({ id, href: id, role: this.roles.seller }))
+                ]
+            };
             return { ...rest, product };
         });
         // The state, the notes and the identity of an order are the API's to give
         const { id: _id, href: _href, state: _orderState, note: _note, orderDate: _orderDate, ...rest } = body;
-        const order = { ...rest, productOrderItem: items, billingAccount, relatedParty: await this.orderParties(req, user, sellers) };
+        const order = {
+            ...rest,
+            productOrderItem: items,
+            billingAccount,
+            relatedParty: await this.orderParties(req, user, sellers)
+        };
 
-        const created = await this.proxy.send(req, { upstream: 'tmforum.ordering', path: '/productOrder', method: 'POST', body: JSON.stringify(order), ...AS_JSON, search: '' });
+        const created = await this.proxy.send(req, {
+            upstream: 'tmforum.ordering',
+            path: '/productOrder',
+            method: 'POST',
+            body: JSON.stringify(order),
+            ...AS_JSON,
+            search: ''
+        });
         const stored = jsonOf(created.body);
         if (created.status >= 400) {
             this.proxy.reply(res, created, PRIVATE);
@@ -166,9 +198,15 @@ export class Orders {
         if (!isRecord(stored) || typeof stored['id'] !== 'string') {
             throw new BadGatewayError('The order was created but its answer could not be read');
         }
-        this.logger.log({ orderId: stored['id'], items: items.length, sellers: sellers.length }, 'A product order was created');
+        this.logger.log(
+            { orderId: stored['id'], items: items.length, sellers: sellers.length },
+            'A product order was created'
+        );
         const redirect = await this.notifyCreated(req, created.body, stored['id']);
-        this.proxy.reply(res, created, { ...PRIVATE, ...(redirect === undefined ? {} : { 'x-redirect-url': redirect }) });
+        this.proxy.reply(res, created, {
+            ...PRIVATE,
+            ...(redirect === undefined ? {} : { 'x-redirect-url': redirect })
+        });
     }
 
     /** The address of the party of the caller in this proxy, as v11 wrote it in the product of an item. */
@@ -178,7 +216,13 @@ export class Orders {
     }
 
     /** A resource of an upstream: what the client is told when it cannot be had is `failure`, as a 404 when it is not there and `missing` says so. */
-    private async readJson(req: Request, upstream: UpstreamName, path: string, failure: string, missing = false): Promise<Json> {
+    private async readJson(
+        req: Request,
+        upstream: UpstreamName,
+        path: string,
+        failure: string,
+        missing = false
+    ): Promise<Json> {
         const response = await this.proxy.send(req, { upstream, path, method: 'GET', search: '' });
         const found = jsonOf(response.body);
         if (response.status === 404 && missing) {
@@ -202,23 +246,38 @@ export class Orders {
             throw new DomainError(`The product order item ${label} must contain a productOffering field`, 400);
         }
         if (partiesInRole(product['relatedParty'], this.roles.customer).some((party) => party['id'] !== partyId)) {
-            throw new ForbiddenError(`The customer specified in the order item ${label} is not the user making the request`);
+            throw new ForbiddenError(
+                `The customer specified in the order item ${label} is not the user making the request`
+            );
         }
         return [...new Set(await this.offeringSellers(req, productOffering['id'], label, partyId, 0))];
     }
 
-    private async offeringSellers(req: Request, offeringId: unknown, label: string, partyId: string, depth: number): Promise<string[]> {
+    private async offeringSellers(
+        req: Request,
+        offeringId: unknown,
+        label: string,
+        partyId: string,
+        depth: number
+    ): Promise<string[]> {
         const failure = `The system fails to retrieve the offering attached to the ordering item ${label}`;
         if (typeof offeringId !== 'string' || !isResourceId(offeringId) || depth > MAX_BUNDLE_DEPTH) {
             throw new DomainError(failure, 400);
         }
-        const offering = await this.readJson(req, 'tmforum.catalog', `/productOffering/${encodeURIComponent(offeringId)}`, failure);
+        const offering = await this.readJson(
+            req,
+            'tmforum.catalog',
+            `/productOffering/${encodeURIComponent(offeringId)}`,
+            failure
+        );
         const parties = offering['relatedParty'];
         if (Array.isArray(parties) && parties.length > 0) {
             // An offer for a buyer is only ordered by that buyer
             const buyers = partiesInRole(parties, this.roles.customer);
             if (buyers.length > 0 && !buyers.some((buyer) => buyer['id'] === partyId)) {
-                throw new ForbiddenError('The buyer specified in the product offering is not the user making the request');
+                throw new ForbiddenError(
+                    'The buyer specified in the product offering is not the user making the request'
+                );
             }
             return this.sellerIds(parties);
         }
@@ -226,9 +285,17 @@ export class Orders {
             const specification = offering['productSpecification'];
             const specificationId = isRecord(specification) ? specification['id'] : undefined;
             if (typeof specificationId !== 'string' || !isResourceId(specificationId)) {
-                throw new DomainError(`The system fails to retrieve the product attached to the ordering item ${label}`, 400);
+                throw new DomainError(
+                    `The system fails to retrieve the product attached to the ordering item ${label}`,
+                    400
+                );
             }
-            const spec = await this.readJson(req, 'tmforum.catalog', `/productSpecification/${encodeURIComponent(specificationId)}`, `The system fails to retrieve the product attached to the ordering item ${label}`);
+            const spec = await this.readJson(
+                req,
+                'tmforum.catalog',
+                `/productSpecification/${encodeURIComponent(specificationId)}`,
+                `The system fails to retrieve the product attached to the ordering item ${label}`
+            );
             const owners = this.sellerIds(spec['relatedParty']);
             if (owners.length === 0) {
                 throw new DomainError('You cannot order a product without owners', 400);
@@ -252,12 +319,19 @@ export class Orders {
         if (!isResourceId(id)) {
             throw new DomainError('Invalid billing account id', 422);
         }
-        const response = await this.proxy.send(req, { upstream: 'tmforum.account', path: `/billingAccount/${encodeURIComponent(id)}`, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.account',
+            path: `/billingAccount/${encodeURIComponent(id)}`,
+            method: 'GET',
+            search: ''
+        });
         const account = jsonOf(response.body);
         if (response.status >= 400 || !isRecord(account)) {
             throw new DomainError('Invalid billing account id', 422);
         }
-        const related = Array.isArray(account['relatedParty']) && account['relatedParty'].some((party) => isRecord(party) && party['id'] === partyId);
+        const related =
+            Array.isArray(account['relatedParty']) &&
+            account['relatedParty'].some((party) => isRecord(party) && party['id'] === partyId);
         if (!related) {
             throw new DomainError('Cannot find the specified billing account for this user', 422);
         }
@@ -268,7 +342,9 @@ export class Orders {
     /** The related parties of an order as v11 wrote them: each seller, the operator as their seller, the buyer, and the operator as buyer. */
     private async orderParties(req: Request, user: UpstreamUser, sellers: string[]): Promise<Json[]> {
         const partyId = String(user.partyId);
-        const normalizedSellers = await Promise.all(sellers.map((id) => this.normalized(req, user, { id, href: id, role: this.roles.seller })));
+        const normalizedSellers = await Promise.all(
+            sellers.map((id) => this.normalized(req, user, { id, href: id, role: this.roles.seller }))
+        );
         const buyer = await this.normalized(req, user, { id: partyId, href: partyId, role: this.roles.customer });
         return [
             ...normalizedSellers,
@@ -285,29 +361,58 @@ export class Orders {
     /** Tells the charging backend about an order that was made, with the terms that the buyer accepted; it answers where to pay, if anywhere. */
     private async notifyCreated(req: Request, order: string, id: string): Promise<string | undefined> {
         const accepted = req.headers['x-terms-accepted'];
-        const headers = typeof accepted === 'string' && accepted.toLowerCase() === 'true' ? { 'X-Terms-Accepted': 'True' } : undefined;
+        const headers =
+            typeof accepted === 'string' && accepted.toLowerCase() === 'true'
+                ? { 'X-Terms-Accepted': 'True' }
+                : undefined;
         try {
-            const response = await this.charging(req, ORDERS, order, 'The server has failed processing your order', headers);
+            const response = await this.charging(
+                req,
+                ORDERS,
+                order,
+                'The server has failed processing your order',
+                headers
+            );
             const answer = jsonOf(response.body);
             return isRecord(answer) && typeof answer['redirectUrl'] === 'string' ? answer['redirectUrl'] : undefined;
         } catch (error) {
             // The order exists in the ordering API, so the client is told what is left
             if (error instanceof DomainError) {
-                throw new DomainError(`${error.message}. The order ${id} was created and was not processed`, error.status === 504 ? 502 : error.status);
+                throw new DomainError(
+                    `${error.message}. The order ${id} was created and was not processed`,
+                    error.status === 504 ? 502 : error.status
+                );
             }
             throw error;
         }
     }
 
     /** A call to the charging backend; what it says about the request goes to the client, and any other failure is a bad gateway. */
-    private async charging(req: Request, path: string, body: string, failure: string, headers?: Record<string, string>): Promise<UpstreamResponse> {
-        const response = await this.proxy.send(req, { upstream: 'charging', path, method: 'POST', body, ...AS_JSON, search: '', ...(headers === undefined ? {} : { headers }) });
+    private async charging(
+        req: Request,
+        path: string,
+        body: string,
+        failure: string,
+        headers?: Record<string, string>
+    ): Promise<UpstreamResponse> {
+        const response = await this.proxy.send(req, {
+            upstream: 'charging',
+            path,
+            method: 'POST',
+            body,
+            ...AS_JSON,
+            search: '',
+            ...(headers === undefined ? {} : { headers })
+        });
         if (response.status < 400) {
             return response;
         }
         const said = jsonOf(response.body);
         if (CLIENT_ERRORS.includes(response.status)) {
-            throw new DomainError(isRecord(said) && typeof said['error'] === 'string' ? said['error'] : failure, response.status);
+            throw new DomainError(
+                isRecord(said) && typeof said['error'] === 'string' ? said['error'] : failure,
+                response.status
+            );
         }
         throw new BadGatewayError(failure);
     }
@@ -317,7 +422,13 @@ export class Orders {
     async update(req: Request, res: Response, id: string, text: string): Promise<void> {
         const partyId = callerParty(req, 'You are not authorized to modify this order');
         const changes = JSON.parse(text) as Json;
-        const previous = await this.readJson(req, 'tmforum.ordering', this.path(id), 'The requested ordering cannot be retrieved', true);
+        const previous = await this.readJson(
+            req,
+            'tmforum.ordering',
+            this.path(id),
+            'The requested ordering cannot be retrieved',
+            true
+        );
         const items = Array.isArray(previous['productOrderItem']) ? previous['productOrderItem'].filter(isRecord) : [];
         if (isRelatedAs(previous, partyId, this.roles.customer)) {
             return this.customerUpdate(req, res, id, previous, items, changes, partyId);
@@ -328,7 +439,15 @@ export class Orders {
         throw new ForbiddenError('You are not authorized to modify this order');
     }
 
-    private async customerUpdate(req: Request, res: Response, id: string, previous: Json, items: Json[], changes: Json, partyId: string): Promise<void> {
+    private async customerUpdate(
+        req: Request,
+        res: Response,
+        id: string,
+        previous: Json,
+        items: Json[],
+        changes: Json,
+        partyId: string
+    ): Promise<void> {
         const fields = Object.keys(changes);
         if ('relatedParty' in changes) {
             throw new ForbiddenError('Related parties cannot be modified');
@@ -346,28 +465,53 @@ export class Orders {
             throw new ForbiddenError('Invalid order state. Valid states for customers are: "cancelled"');
         }
         // An order is cancelled while nobody has started it
-        if (items.length === 0 || !items.every((item) => typeof item['state'] === 'string' && item['state'].toLowerCase() === 'acknowledged')) {
+        if (
+            items.length === 0 ||
+            !items.every((item) => typeof item['state'] === 'string' && item['state'].toLowerCase() === 'acknowledged')
+        ) {
             throw new ForbiddenError('Orderings can only be cancelled when all Order items are in Acknowledged state');
         }
-        await this.charging(req, `${ORDERS}/refund`, JSON.stringify({ orderId: id }), 'The server has failed at the time of refunding the order');
+        await this.charging(
+            req,
+            `${ORDERS}/refund`,
+            JSON.stringify({ orderId: id }),
+            'The server has failed at the time of refunding the order'
+        );
         const cancelled = items.map((item) => ({ ...item, state: 'cancelled' }));
         const left = `The order ${id} was refunded and could not be cancelled`;
         let response: UpstreamResponse;
         try {
-            response = await this.proxy.send(req, { upstream: 'tmforum.ordering', path: this.path(id), body: JSON.stringify({ state: 'cancelled', productOrderItem: cancelled }), ...AS_JSON, search: '' });
+            response = await this.proxy.send(req, {
+                upstream: 'tmforum.ordering',
+                path: this.path(id),
+                body: JSON.stringify({ state: 'cancelled', productOrderItem: cancelled }),
+                ...AS_JSON,
+                search: ''
+            });
         } catch {
             this.logger.warn({ orderId: id }, 'An order was refunded and could not be cancelled');
             throw new BadGatewayError(left);
         }
         if (response.status >= 400) {
-            this.logger.warn({ orderId: id, statusCode: response.status }, 'An order was refunded and could not be cancelled');
+            this.logger.warn(
+                { orderId: id, statusCode: response.status },
+                'An order was refunded and could not be cancelled'
+            );
             throw new BadGatewayError(left);
         }
         this.logger.log({ orderId: id, change: 'cancelled' }, 'A product order was changed by its customer');
         this.answer(res, response, partyId);
     }
 
-    private async sellerUpdate(req: Request, res: Response, id: string, previous: Json, items: Json[], changes: Json, partyId: string): Promise<void> {
+    private async sellerUpdate(
+        req: Request,
+        res: Response,
+        id: string,
+        previous: Json,
+        items: Json[],
+        changes: Json,
+        partyId: string
+    ): Promise<void> {
         const fields = Object.keys(changes);
         if (fields.length !== 1 || (fields[0] !== 'productOrderItem' && fields[0] !== 'note')) {
             throw new ForbiddenError('Sellers can only modify order items or include notes');
@@ -375,7 +519,9 @@ export class Orders {
         if (fields[0] === 'note') {
             return this.addNotes(req, res, id, previous, changes['note'], partyId);
         }
-        const updated = itemsWithStates(items, changes['productOrderItem'], (item) => isRelatedAs(item['product'], partyId, this.roles.seller));
+        const updated = itemsWithStates(items, changes['productOrderItem'], (item) =>
+            isRelatedAs(item['product'], partyId, this.roles.seller)
+        );
         const state = orderState(updated);
         const response = await this.proxy.send(req, {
             upstream: 'tmforum.ordering',
@@ -385,7 +531,10 @@ export class Orders {
             search: ''
         });
         if (response.status < 400) {
-            this.logger.log({ orderId: id, change: 'items', ...(state === undefined ? {} : { state }) }, 'A product order was changed by a seller');
+            this.logger.log(
+                { orderId: id, change: 'items', ...(state === undefined ? {} : { state }) },
+                'A product order was changed by a seller'
+            );
             if (state === 'completed') {
                 await this.notifyCompleted(req, id);
             }
@@ -396,17 +545,40 @@ export class Orders {
     /** The charging backend creates what was bought when the order is completed; when it cannot, the seller has to send the state again. */
     private async notifyCompleted(req: Request, id: string): Promise<void> {
         try {
-            await this.charging(req, `${ORDERS}/completed/${encodeURIComponent(id)}`, '{}', 'The server has failed processing your order');
+            await this.charging(
+                req,
+                `${ORDERS}/completed/${encodeURIComponent(id)}`,
+                '{}',
+                'The server has failed processing your order'
+            );
         } catch (error) {
             const reason = error instanceof DomainError ? error.message : 'The server has failed processing your order';
-            this.logger.warn({ orderId: id, err: error }, 'An order was completed and the charging backend could not be notified');
-            throw new BadGatewayError(`The order ${id} was completed and the charging backend could not be notified: ${reason}. Send the state again to notify it`);
+            this.logger.warn(
+                { orderId: id, err: error },
+                'An order was completed and the charging backend could not be notified'
+            );
+            throw new BadGatewayError(
+                `The order ${id} was completed and the charging backend could not be notified: ${reason}. Send the state again to notify it`
+            );
         }
     }
 
-    private async addNotes(req: Request, res: Response, id: string, previous: Json, sent: unknown, partyId: string): Promise<void> {
+    private async addNotes(
+        req: Request,
+        res: Response,
+        id: string,
+        previous: Json,
+        sent: unknown,
+        partyId: string
+    ): Promise<void> {
         const note = notesWith(previous['note'], sent, partyId, new Date(), this.config.limits);
-        const response = await this.proxy.send(req, { upstream: 'tmforum.ordering', path: this.path(id), body: JSON.stringify({ note }), ...AS_JSON, search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: 'tmforum.ordering',
+            path: this.path(id),
+            body: JSON.stringify({ note }),
+            ...AS_JSON,
+            search: ''
+        });
         if (response.status < 400) {
             this.logger.log({ orderId: id, change: 'note' }, 'A note was added to a product order');
         }

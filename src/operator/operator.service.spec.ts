@@ -33,7 +33,10 @@ const settle = async (): Promise<void> => {
 };
 
 const make = (id: string, upstream: FakeUpstream) =>
-    new OperatorService({ operator: { id }, auth: { roles: { seller: 'Seller' } } } as unknown as AppConfigService, upstream);
+    new OperatorService(
+        { operator: { id }, auth: { roles: { seller: 'Seller' } } } as unknown as AppConfigService,
+        upstream
+    );
 
 describe('OperatorService', () => {
     afterEach(() => {
@@ -58,7 +61,13 @@ describe('OperatorService', () => {
         operator.onApplicationBootstrap();
         await settle();
         expect(upstream.queries[0]).toEqual({ 'organizationIdentification.identificationId': 'did:elsi:VATES-1' });
-        expect(operator.seller()).toEqual({ id: 'urn:org:1', href: 'urn:org:1', name: 'VATES-1', role: 'SellerOperator', '@referredType': 'Organization' });
+        expect(operator.seller()).toEqual({
+            id: 'urn:org:1',
+            href: 'urn:org:1',
+            name: 'VATES-1',
+            role: 'SellerOperator',
+            '@referredType': 'Organization'
+        });
         expect(operator.buyer()).toMatchObject({ role: 'BuyerOperator' });
         expect(operator.owner()).toMatchObject([{ role: 'Seller' }, { role: 'SellerOperator' }]);
         operator.onModuleDestroy();
@@ -71,7 +80,10 @@ describe('OperatorService', () => {
         const operator = make('did:web:op.example.org', upstream);
         operator.onApplicationBootstrap();
         await settle();
-        expect(upstream.queries.map((query) => Object.keys(query)[0])).toEqual(['organizationIdentification.identificationId', 'externalReference.name']);
+        expect(upstream.queries.map((query) => Object.keys(query)[0])).toEqual([
+            'organizationIdentification.identificationId',
+            'externalReference.name'
+        ]);
         expect(operator.seller()).toMatchObject({ id: 'urn:org:2' });
         operator.onModuleDestroy();
     });

@@ -4,11 +4,11 @@ import { noteFailure } from '../logging/pino-options';
 import { DomainError } from './domain-error';
 
 // What the body parser throws (an `http-errors` error): a 4xx that is meant to be told to the client
-const clientError = (exception: unknown): { status: number, message: string } | undefined => {
+const clientError = (exception: unknown): { status: number; message: string } | undefined => {
     if (typeof exception !== 'object' || exception === null) {
         return undefined;
     }
-    const { status, expose, message } = exception as { status?: unknown, expose?: unknown, message?: unknown };
+    const { status, expose, message } = exception as { status?: unknown; expose?: unknown; message?: unknown };
     return typeof status === 'number' && status >= 400 && status < 500 && expose === true && typeof message === 'string'
         ? { status, message }
         : undefined;

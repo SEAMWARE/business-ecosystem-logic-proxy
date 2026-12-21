@@ -10,8 +10,8 @@ import type { ComplianceValidations } from './compliance-validations';
 const SPEC_ID = 'urn:ngsi-ld:product-specification:7a1c0f3e';
 const credential = jwt.sign({ vc: { credentialSubject: {} } }, 'secret');
 
-let current: { status: number, body: unknown };
-let updated: { status: number, body: unknown };
+let current: { status: number; body: unknown };
+let updated: { status: number; body: unknown };
 const send = vi.fn(async (_req: Request, target: { method?: string }) => {
     const answer = target.method === 'PATCH' ? updated : current;
     return { status: answer.status, headers: new Headers(), body: JSON.stringify(answer.body) };
@@ -82,12 +82,12 @@ describe('CertificateService: the credential', () => {
 
         const [, patch] = send.mock.calls.find(([, target]) => target.method === 'PATCH') as [
             Request,
-            { path: string, body: string, contentType: string }
+            { path: string; body: string; contentType: string }
         ];
         expect(patch.path).toBe(`/productSpecification/${encodeURIComponent(SPEC_ID)}`);
         expect(patch.contentType).toBe('application/json');
         const { productSpecCharacteristic } = JSON.parse(patch.body) as {
-            productSpecCharacteristic: { name: string, id?: string, productSpecCharacteristicValue: unknown[] }[]
+            productSpecCharacteristic: { name: string; id?: string; productSpecCharacteristicValue: unknown[] }[];
         };
         expect(productSpecCharacteristic.map((characteristic) => characteristic.name)).toEqual([
             'Other',
@@ -112,7 +112,7 @@ describe('CertificateService: the credential', () => {
         };
         await service.upload(as(admin), SPEC_ID, body());
         const patch = send.mock.calls.find(([, target]) => target.method === 'PATCH')?.[1] as unknown as {
-            body: string
+            body: string;
         };
         const names = (
             JSON.parse(patch.body) as { productSpecCharacteristic: { name: string }[] }

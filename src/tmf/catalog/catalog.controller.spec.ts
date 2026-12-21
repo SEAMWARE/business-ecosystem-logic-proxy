@@ -43,7 +43,10 @@ let catalogWrite: Reply;
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -66,7 +69,10 @@ beforeEach(() => {
         'c-2': { id: 'c-2', name: 'Open', isRoot: false, parentId: 'c-1', lifecycleStatus: 'Launched' }
     };
     same = { status: 200, body: '[]' };
-    written = { status: 201, body: JSON.stringify({ id: 'c-new', href: 'c-new', name: 'New', isRoot: true, lifecycleStatus: 'Launched' }) };
+    written = {
+        status: 201,
+        body: JSON.stringify({ id: 'c-new', href: 'c-new', name: 'New', isRoot: true, lifecycleStatus: 'Launched' })
+    };
     catalogWrite = { status: 200, body: '{}' };
     upstream.answer((res) => {
         const request = upstream.seen;
@@ -75,32 +81,62 @@ beforeEach(() => {
         const id = decodeURIComponent(target.pathname.split('/').at(-1) ?? '');
         let reply: Reply = { status: 404, body: '{}' };
         if (target.pathname === `${CATALOG}/category`) {
-            reply = request?.method === 'POST' ? written : target.searchParams.has('name') ? same : { status: 200, body: '[]' };
+            reply =
+                request?.method === 'POST'
+                    ? written
+                    : target.searchParams.has('name')
+                      ? same
+                      : { status: 200, body: '[]' };
         } else if (target.pathname.startsWith(`${CATALOG}/category/`)) {
-            reply = request?.method === 'PATCH' ? written : stored[id] === undefined ? reply : { status: 200, body: JSON.stringify(stored[id]) };
+            reply =
+                request?.method === 'PATCH'
+                    ? written
+                    : stored[id] === undefined
+                      ? reply
+                      : { status: 200, body: JSON.stringify(stored[id]) };
         } else if (target.pathname === `${CATALOG}/catalog`) {
             reply = same;
         } else if (target.pathname.startsWith(`${CATALOG}/catalog/`)) {
-            reply = request?.method === 'PATCH' ? catalogWrite : stored[id] === undefined ? reply : { status: 200, body: JSON.stringify(stored[id]) };
+            reply =
+                request?.method === 'PATCH'
+                    ? catalogWrite
+                    : stored[id] === undefined
+                      ? reply
+                      : { status: 200, body: JSON.stringify(stored[id]) };
         }
         upstream.json(res, reply.status, reply.body);
     });
 });
 
 const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
-const post = (body: object, headers = admin()) => call('/catalog/category', { method: 'POST', headers, body: JSON.stringify(body) });
-const patch = (id: string, body: object, headers = admin()) => call(`/catalog/category/${id}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
-const sentTo = (method: string, path: string): Seen | undefined => seen.find((request) => request.method === method && request.path === `${CATALOG}${path}`);
-const bodyOf = (request: Seen | undefined): Record<string, unknown> => JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
-const writes = (): string[] => seen.filter((request) => request.method !== 'GET').map((request) => `${request.method} ${request.path.replace(CATALOG, '')}`);
+    fetch(`${url}${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
+const post = (body: object, headers = admin()) =>
+    call('/catalog/category', { method: 'POST', headers, body: JSON.stringify(body) });
+const patch = (id: string, body: object, headers = admin()) =>
+    call(`/catalog/category/${id}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+const sentTo = (method: string, path: string): Seen | undefined =>
+    seen.find((request) => request.method === method && request.path === `${CATALOG}${path}`);
+const bodyOf = (request: Seen | undefined): Record<string, unknown> =>
+    JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
+const writes = (): string[] =>
+    seen
+        .filter((request) => request.method !== 'GET')
+        .map((request) => `${request.method} ${request.path.replace(CATALOG, '')}`);
 
 describe('GET /catalog/category', () => {
     it('is open to anybody, and sends only the filters that are allowed', async () => {
-        const res = await call('/catalog/category?limit=50&lifecycleStatus=Launched,Active&parentId=c-1&isRoot=false&sort=-name');
+        const res = await call(
+            '/catalog/category?limit=50&lifecycleStatus=Launched,Active&parentId=c-1&isRoot=false&sort=-name'
+        );
 
         expect(res.status).toBe(200);
-        expect(seen[0]?.search).toBe('?limit=50&lifecycleStatus=Launched%2CActive&parentId=c-1&isRoot=false&sort=-name');
+        expect(seen[0]?.search).toBe(
+            '?limit=50&lifecycleStatus=Launched%2CActive&parentId=c-1&isRoot=false&sort=-name'
+        );
         expect((await call('/catalog/category')).status).toBe(200);
     });
 
@@ -129,11 +165,17 @@ describe('POST /catalog/category', () => {
         expect(sent).toMatchObject({ name: 'New', isRoot: true });
         expect(sent['id']).toBeUndefined();
         expect(Number.isNaN(Date.parse((sent['validFor'] as { startDateTime: string }).startDateTime))).toBe(false);
-        expect(bodyOf(sentTo('PATCH', '/catalog/cat-default'))['category']).toEqual([{ id: 'c-1', name: 'Data' }, { id: 'c-new', href: 'c-new', name: 'New' }]);
+        expect(bodyOf(sentTo('PATCH', '/catalog/cat-default'))['category']).toEqual([
+            { id: 'c-1', name: 'Data' },
+            { id: 'c-new', href: 'c-new', name: 'New' }
+        ]);
     });
 
     it('is owned by the operator of the marketplace when there is one, with the schema of the related party', async () => {
-        const operator = [{ id: 'urn:ngsi-ld:organization:op', role: 'Seller' }, { id: 'urn:ngsi-ld:organization:op', role: 'SellerOperator' }];
+        const operator = [
+            { id: 'urn:ngsi-ld:organization:op', role: 'Seller' },
+            { id: 'urn:ngsi-ld:organization:op', role: 'SellerOperator' }
+        ];
         vi.spyOn(app.get(OperatorService), 'owner').mockReturnValue(operator);
 
         await post({ name: 'New', relatedParty: [{ id: 'p-forged', role: 'Seller' }] });
@@ -160,7 +202,11 @@ describe('POST /catalog/category', () => {
 
     it('asks for the name among the launched ones of the same parent, and refuses one that is taken', async () => {
         await post({ name: 'A&b=1' });
-        expect(new URL(`http://x${seen.find((request) => request.search.includes('name='))?.search ?? ''}`).searchParams.get('name')).toBe('A&b=1');
+        expect(
+            new URL(
+                `http://x${seen.find((request) => request.search.includes('name='))?.search ?? ''}`
+            ).searchParams.get('name')
+        ).toBe('A&b=1');
         seen = [];
         same = { status: 200, body: '[{"id":"c-1"}]' };
 
@@ -181,16 +227,22 @@ describe('POST /catalog/category', () => {
         const res = await post({ name: 'New' });
 
         expect(res.status).toBe(502);
-        expect(((await res.json()) as { error: string }).error).toBe('The category c-new was created and could not be added to the default catalog');
+        expect(((await res.json()) as { error: string }).error).toBe(
+            'The category c-new was created and could not be added to the default catalog'
+        );
     });
 
     it('is for an administrator, and is refused for a name that is not there, a root with a parent and a child with none', async () => {
         expect((await post({ name: 'New' }, { ...LOGGED_IN, ...JSON_HEADERS })).status).toBe(403);
-        expect((await call('/catalog/category', { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(401);
+        expect((await call('/catalog/category', { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(
+            401
+        );
         expect((await post({ description: 'x' })).status).toBe(400);
         expect((await post({ name: 'A', parentId: 'c-1' })).status).toBe(400);
         expect((await post({ name: 'A', isRoot: false })).status).toBe(400);
-        expect((await call('/catalog/category', { method: 'POST', headers: admin(), body: 'not json' })).status).toBe(400);
+        expect((await call('/catalog/category', { method: 'POST', headers: admin(), body: 'not json' })).status).toBe(
+            400
+        );
         expect(writes()).toEqual([]);
     });
 });
@@ -247,18 +299,28 @@ describe('PATCH /catalog/category/:id', () => {
         const res = await patch('c-1', { lifecycleStatus: 'Retired' });
 
         expect(res.status).toBe(502);
-        expect(((await res.json()) as { error: string }).error).toBe('The category c-1 was changed and could not be removed from the default catalog');
+        expect(((await res.json()) as { error: string }).error).toBe(
+            'The category c-1 was changed and could not be removed from the default catalog'
+        );
     });
 });
 
 describe('PATCH /admin/catalog/catalog/:id', () => {
-    const edit = (id: string, body: object | string, headers: Record<string, string> = admin()) => call(`/admin/catalog/catalog/${id}`, { method: 'PATCH', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const edit = (id: string, body: object | string, headers: Record<string, string> = admin()) =>
+        call(`/admin/catalog/catalog/${id}`, {
+            method: 'PATCH',
+            headers,
+            body: typeof body === 'string' ? body : JSON.stringify(body)
+        });
 
     it('changes the name and the description of the default catalog, which has no owner, and sends nothing else', async () => {
         const res = await edit('cat-default', { name: 'Marketplace', description: 'All of it' });
 
         expect(res.status).toBe(200);
-        expect(bodyOf(sentTo('PATCH', '/catalog/cat-default'))).toEqual({ name: 'Marketplace', description: 'All of it' });
+        expect(bodyOf(sentTo('PATCH', '/catalog/cat-default'))).toEqual({
+            name: 'Marketplace',
+            description: 'All of it'
+        });
         expect(writes()).toEqual(['PATCH /catalog/cat-default']);
     });
 
@@ -269,7 +331,13 @@ describe('PATCH /admin/catalog/catalog/:id', () => {
     });
 
     it('changes only the name and the description', async () => {
-        for (const body of [{}, { lifecycleStatus: 'Retired' }, { name: 'x', catalogType: 'default' }, { relatedParty: [] }, { category: [] }]) {
+        for (const body of [
+            {},
+            { lifecycleStatus: 'Retired' },
+            { name: 'x', catalogType: 'default' },
+            { relatedParty: [] },
+            { category: [] }
+        ]) {
             expect((await edit('cat-default', body)).status, JSON.stringify(body)).toBe(400);
         }
         expect(seen).toEqual([]);
@@ -300,13 +368,19 @@ describe('PATCH /admin/catalog/catalog/:id', () => {
     });
 
     it('has no other routes under /admin', async () => {
-        expect((await call('/admin/catalog/catalog', { method: 'POST', headers: admin(), body: '{}' })).status).toBe(404);
+        expect((await call('/admin/catalog/catalog', { method: 'POST', headers: admin(), body: '{}' })).status).toBe(
+            404
+        );
     });
 });
 
 describe('what the portal does not use, and what is not here yet', () => {
     it('closes the delete of a category and the other methods of the category routes', async () => {
-        for (const [method, path] of [['DELETE', '/catalog/category/c-1'], ['PUT', '/catalog/category/c-1'], ['GET', '/catalog/category/c-1/x']] as const) {
+        for (const [method, path] of [
+            ['DELETE', '/catalog/category/c-1'],
+            ['PUT', '/catalog/category/c-1'],
+            ['GET', '/catalog/category/c-1/x']
+        ] as const) {
             expect((await call(path, { method, headers: admin() })).status).toBe(404);
         }
         expect(seen).toEqual([]);

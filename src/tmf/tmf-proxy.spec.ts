@@ -70,8 +70,15 @@ beforeAll(async () => {
     });
     app = await createApp(Root);
     // Stands for the authentication, which has run before the controller
-app.use((req: Request, _res: Response, next: () => void) => {
-        req.user = { id: 'u-ana', username: 'ana', email: 'ana@example.org', partyId: 'p-ana', roles: [{ name: 'Seller' }], accessToken: 'token-1' } as never;
+    app.use((req: Request, _res: Response, next: () => void) => {
+        req.user = {
+            id: 'u-ana',
+            username: 'ana',
+            email: 'ana@example.org',
+            partyId: 'p-ana',
+            roles: [{ name: 'Seller' }],
+            accessToken: 'token-1'
+        } as never;
         next();
     });
     await app.listen(0);
@@ -95,13 +102,23 @@ beforeEach(() => {
 describe('TmfProxy', () => {
     it('sends the path the controller built, the query as it came and the verified identity', async () => {
         const res = await fetch(`${url}/t/forward?filter[status]=Launched&a=1&a=2&relatedParty.role=seller`, {
-            headers: { 'x-actor-id': 'u-root', 'x-idp-id': 'fake', cookie: 'connect.sid=s1', accept: 'application/json' }
+            headers: {
+                'x-actor-id': 'u-root',
+                'x-idp-id': 'fake',
+                cookie: 'connect.sid=s1',
+                accept: 'application/json'
+            }
         });
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ ok: true });
         expect(seen?.url).toBe('/items?filter[status]=Launched&a=1&a=2&relatedParty.role=seller');
-        expect(seen?.headers).toMatchObject({ accept: 'application/json', 'x-actor-id': 'u-ana', 'x-party-id': 'p-ana', authorization: 'Bearer token-1' });
+        expect(seen?.headers).toMatchObject({
+            accept: 'application/json',
+            'x-actor-id': 'u-ana',
+            'x-party-id': 'p-ana',
+            authorization: 'Bearer token-1'
+        });
         expect(seen?.headers).not.toHaveProperty('x-idp-id');
         expect(seen?.headers).not.toHaveProperty('cookie');
     });
@@ -151,7 +168,7 @@ describe('TmfProxy', () => {
         expect(await res.text()).toBe('{"OK":TRUE}');
     });
 
-    it('sends the query the route fixed and not the client\'s, and sets its own answer headers', async () => {
+    it("sends the query the route fixed and not the client's, and sets its own answer headers", async () => {
         answer = (res) => {
             res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': 'default-src *' });
             res.end('<p>invoice</p>');

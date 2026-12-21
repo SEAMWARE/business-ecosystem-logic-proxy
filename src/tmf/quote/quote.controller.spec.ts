@@ -9,7 +9,10 @@ import { AppConfigModule } from '../../config/app-config.module';
 import { FeatureFlagService } from '../../features/feature-flag.service';
 import { FeatureGuard } from '../../features/feature.guard';
 import { LoggingModule } from '../../logging/logging.module';
-import { ConfigDocumentRepository, type ConfigDocument } from '../../persistence/config-store/config-document.repository';
+import {
+    ConfigDocumentRepository,
+    type ConfigDocument
+} from '../../persistence/config-store/config-document.repository';
 import { AS_ADMIN, AS_ORGANISATION, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
 import { FakeUpstream } from '../../testing/fake-upstream';
 import { QuoteModule } from './quote.module';
@@ -31,7 +34,11 @@ const documents = new Documents();
 
 @Module({
     imports: [AppConfigModule, LoggingModule, AuthModule, QuoteModule],
-    providers: [{ provide: ConfigDocumentRepository, useValue: documents }, FeatureFlagService, { provide: APP_GUARD, useClass: FeatureGuard }]
+    providers: [
+        { provide: ConfigDocumentRepository, useValue: documents },
+        FeatureFlagService,
+        { provide: APP_GUARD, useClass: FeatureGuard }
+    ]
 })
 class Root {}
 
@@ -81,8 +88,13 @@ afterEach(() => {
     delete process.env.BAE_TENDERING__ENABLED;
 });
 
-const call = (path: string, method = 'GET', body?: string, headers: Record<string, string> = JSON_LOGGED_IN, base = url) =>
-    fetch(`${base}${path}`, { method, headers, ...(body === undefined ? {} : { body }) });
+const call = (
+    path: string,
+    method = 'GET',
+    body?: string,
+    headers: Record<string, string> = JSON_LOGGED_IN,
+    base = url
+) => fetch(`${base}${path}`, { method, headers, ...(body === undefined ? {} : { body }) });
 
 describe('the routes of the portal', () => {
     it.each([
@@ -143,7 +155,12 @@ describe('the routes of the portal', () => {
     });
 
     it('is private', async () => {
-        for (const [method, path] of [['GET', '/quote'], ['POST', '/quote'], ['PATCH', `/addAttachmentToQuote/${ENC}`], ['GET', '/tendering/quotes/p-ana']]) {
+        for (const [method, path] of [
+            ['GET', '/quote'],
+            ['POST', '/quote'],
+            ['PATCH', `/addAttachmentToQuote/${ENC}`],
+            ['GET', '/tendering/quotes/p-ana']
+        ]) {
             expect((await call(`${ROOT}${path}`, method, undefined, {})).status).toBe(401);
         }
         expect(upstream.seen).toBeUndefined();
@@ -169,13 +186,16 @@ describe('the routes that name a user', () => {
         expect((await call(`${ROOT}/${path}/p-other`, 'GET', undefined, AS_ADMIN)).status).toBe(200);
     });
 
-    it.each(PATHS)('%s lets who acts for an organisation ask for the organisation and for themselves, and no one else', async (path) => {
-        expect((await call(`${ROOT}/${path}/p-acme`, 'GET', undefined, AS_ORGANISATION)).status).toBe(200);
-        expect((await call(`${ROOT}/${path}/p-ana`, 'GET', undefined, AS_ORGANISATION)).status).toBe(200);
-        upstream.reset();
-        expect((await call(`${ROOT}/${path}/p-other`, 'GET', undefined, AS_ORGANISATION)).status).toBe(403);
-        expect(upstream.seen).toBeUndefined();
-    });
+    it.each(PATHS)(
+        '%s lets who acts for an organisation ask for the organisation and for themselves, and no one else',
+        async (path) => {
+            expect((await call(`${ROOT}/${path}/p-acme`, 'GET', undefined, AS_ORGANISATION)).status).toBe(200);
+            expect((await call(`${ROOT}/${path}/p-ana`, 'GET', undefined, AS_ORGANISATION)).status).toBe(200);
+            upstream.reset();
+            expect((await call(`${ROOT}/${path}/p-other`, 'GET', undefined, AS_ORGANISATION)).status).toBe(403);
+            expect(upstream.seen).toBeUndefined();
+        }
+    );
 
     it.each(PATHS)('%s answers 400 for what is not an id, before it looks at whose it is', async (path) => {
         expect((await call(`${ROOT}/${path}/a%20b`)).status).toBe(400);
@@ -189,15 +209,23 @@ describe('the upload of an attachment', () => {
     const FILE = Buffer.from([0x25, 0x50, 0x44, 0x46, 0xff, 0x00, 0xfe, 0x80, 0x0d, 0x0a, 0xc3, 0x28]);
     const multipart = (file: Buffer): Buffer =>
         Buffer.concat([
-            Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+            Buffer.from(
+                `--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n`
+            ),
             file,
-            Buffer.from(`\r\n--${BOUNDARY}\r\nContent-Disposition: form-data; name="description"\r\n\r\nterms\r\n--${BOUNDARY}--\r\n`)
+            Buffer.from(
+                `\r\n--${BOUNDARY}\r\nContent-Disposition: form-data; name="description"\r\n\r\nterms\r\n--${BOUNDARY}--\r\n`
+            )
         ]);
     const headers = { ...LOGGED_IN, 'content-type': `multipart/form-data; boundary=${BOUNDARY}` };
 
     it('reaches the quote service byte for byte, with its boundary', async () => {
         const body = multipart(FILE);
-        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, { method: 'PATCH', headers, body: new Uint8Array(body) });
+        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, {
+            method: 'PATCH',
+            headers,
+            body: new Uint8Array(body)
+        });
 
         expect(res.status).toBe(200);
         expect(upstream.seen?.url).toBe(`/quoteManagement/addAttachmentToQuote/${ENC}`);
@@ -212,7 +240,11 @@ describe('the upload of an attachment', () => {
     });
 
     it('is refused at once when it declares more than the limit', async () => {
-        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, { method: 'PATCH', headers, body: new Uint8Array(multipart(Buffer.alloc(2048, 1))) });
+        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, {
+            method: 'PATCH',
+            headers,
+            body: new Uint8Array(multipart(Buffer.alloc(2048, 1)))
+        });
         expect(res.status).toBe(413);
         expect(await res.json()).toEqual({ error: 'Upload too large' });
     });
@@ -221,7 +253,13 @@ describe('the upload of an attachment', () => {
         const target = new URL(url);
         const status = await new Promise<number>((resolve, reject) => {
             const req = request(
-                { host: target.hostname.replace(/^\[|\]$/g, ''), port: target.port, path: `${ROOT}/addAttachmentToQuote/${ENC}`, method: 'PATCH', headers: { ...headers, 'transfer-encoding': 'chunked' } },
+                {
+                    host: target.hostname.replace(/^\[|\]$/g, ''),
+                    port: target.port,
+                    path: `${ROOT}/addAttachmentToQuote/${ENC}`,
+                    method: 'PATCH',
+                    headers: { ...headers, 'transfer-encoding': 'chunked' }
+                },
                 (res) => {
                     res.resume();
                     resolve(res.statusCode ?? 0);
@@ -236,7 +274,11 @@ describe('the upload of an attachment', () => {
     });
 
     it('is private', async () => {
-        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, { method: 'PATCH', headers: { 'content-type': headers['content-type'] }, body: new Uint8Array(multipart(FILE)) });
+        const res = await fetch(`${url}${ROOT}/addAttachmentToQuote/${ENC}`, {
+            method: 'PATCH',
+            headers: { 'content-type': headers['content-type'] },
+            body: new Uint8Array(multipart(FILE))
+        });
         expect(res.status).toBe(401);
     });
 });
@@ -252,13 +294,16 @@ describe('the features', () => {
     it('close the quote routes when quotes are off and leave the tendering ones', async () => {
         const off = await serve({ BAE_QUOTES__ENABLED: 'false' });
         expect((await call(`${ROOT}/quote`, 'GET', undefined, JSON_LOGGED_IN, off)).status).toBe(404);
-        expect((await call(`${ROOT}/addAttachmentToQuote/${ENC}`, 'PATCH', undefined, JSON_LOGGED_IN, off)).status).toBe(404);
+        expect(
+            (await call(`${ROOT}/addAttachmentToQuote/${ENC}`, 'PATCH', undefined, JSON_LOGGED_IN, off)).status
+        ).toBe(404);
         expect((await call(`${ROOT}/tendering/quotes/p-ana`, 'GET', undefined, JSON_LOGGED_IN, off)).status).toBe(200);
     });
 });
 
 describe('a change of the features in the database', () => {
-    const quotes = (base: string) => call(`${ROOT}/quote`, 'GET', undefined, JSON_LOGGED_IN, base).then((res) => res.status);
+    const quotes = (base: string) =>
+        call(`${ROOT}/quote`, 'GET', undefined, JSON_LOGGED_IN, base).then((res) => res.status);
     // The value is kept for a few seconds; only the clock is moved, not the timers the requests use
     const later = (): void => {
         vi.useFakeTimers({ toFake: ['Date'] });
@@ -281,7 +326,8 @@ describe('a change of the features in the database', () => {
 
     it('can turn on what the configuration has off', async () => {
         const live = await serve({ BAE_TENDERING__ENABLED: 'false' });
-        const tenders = () => call(`${ROOT}/tendering/quotes/p-ana`, 'GET', undefined, JSON_LOGGED_IN, live).then((res) => res.status);
+        const tenders = () =>
+            call(`${ROOT}/tendering/quotes/p-ana`, 'GET', undefined, JSON_LOGGED_IN, live).then((res) => res.status);
         expect(await tenders()).toBe(404);
 
         documents.document = { id: 'feature-flags', features: { tenderingEnabled: true } };

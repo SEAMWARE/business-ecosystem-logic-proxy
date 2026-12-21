@@ -46,4 +46,7 @@ export class Blog {
 
 export const BlogSchema = SchemaFactory.createForClass(Blog);
 // A slug is unique whatever its case; an entry without one is not in the index
-BlogSchema.index({ slugNormalized: 1 }, { unique: true, partialFilterExpression: { slugNormalized: { $type: 'string' } } });
+BlogSchema.index(
+    { slugNormalized: 1 },
+    { unique: true, partialFilterExpression: { slugNormalized: { $type: 'string' } } }
+);

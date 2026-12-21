@@ -17,7 +17,12 @@ export const contactForm = (limits: { nameLength: number; noteLength: number }) 
 export type ContactForm = z.infer<ReturnType<typeof contactForm>>;
 
 const escapeHtml = (value: string): string =>
-    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
 /** The notification for the form: HTML, so everything the visitor wrote is escaped. */
 export const notificationOf = (form: ContactForm): { subject: string; message: string; supportType?: string } => {
@@ -34,5 +39,9 @@ export const notificationOf = (form: ContactForm): { subject: string; message: s
         'Message:',
         escapeHtml(form.message).replace(/\r?\n/g, '<br>')
     ].join('<br>');
-    return { subject: 'New contact-us request', message, ...(form.supportType === undefined ? {} : { supportType: form.supportType }) };
+    return {
+        subject: 'New contact-us request',
+        message,
+        ...(form.supportType === undefined ? {} : { supportType: form.supportType })
+    };
 };

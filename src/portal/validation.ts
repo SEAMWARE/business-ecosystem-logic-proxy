@@ -2,7 +2,8 @@ import { DomainError } from '../common/domain-error';
 import { isRecord } from '../tmf/related-party';
 
 /** A text that is not empty once it is trimmed, or nothing. */
-export const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined);
+export const nonEmpty = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
 export type Validated<T> = { errors: string[]; value?: undefined } | { errors: []; value: T };
 

@@ -28,12 +28,16 @@ const stop = async (keys: string[]): Promise<void> => {
     await app.close();
     keys.forEach((key) => delete process.env[key]);
 };
-const info = (headers: Record<string, string> = LOGGED_IN, path = '/paymentInfo'): Promise<Response> => fetch(`${url}${path}`, { headers });
+const info = (headers: Record<string, string> = LOGGED_IN, path = '/paymentInfo'): Promise<Response> =>
+    fetch(`${url}${path}`, { headers });
 
 describe('GET /paymentInfo with the DPAS gateway', () => {
     beforeAll(async () => {
         await gateway.start();
-        await start({ BAE_PURCHASE__PAYMENT_PROVIDER: 'dpas', BAE_PURCHASE__PAYMENT_GATEWAY: `http://127.0.0.1:${gateway.port}/` });
+        await start({
+            BAE_PURCHASE__PAYMENT_PROVIDER: 'dpas',
+            BAE_PURCHASE__PAYMENT_GATEWAY: `http://127.0.0.1:${gateway.port}/`
+        });
     });
     afterAll(async () => {
         await stop(['BAE_PURCHASE__PAYMENT_PROVIDER', 'BAE_PURCHASE__PAYMENT_GATEWAY']);
@@ -55,9 +59,17 @@ describe('GET /paymentInfo with the DPAS gateway', () => {
         const res = await info();
 
         expect(res.status).toBe(200);
-        expect(await res.json()).toEqual({ gatewaysCount: 2, providerUrl: `http://127.0.0.1:${gateway.port}/provider-admin/#/login?productProviderToken=tok%20en` });
-        expect(seen.find((request) => request.url.includes('/count'))?.url).toBe('/api/product-providers/payment-gateways/count?productProviderExternalId=p-ana');
-        expect(seen.find((request) => request.url.includes('/admin-token'))).toEqual({ url: '/api/product-providers/p-ana/admin-token', authorization: 'Bearer ana' });
+        expect(await res.json()).toEqual({
+            gatewaysCount: 2,
+            providerUrl: `http://127.0.0.1:${gateway.port}/provider-admin/#/login?productProviderToken=tok%20en`
+        });
+        expect(seen.find((request) => request.url.includes('/count'))?.url).toBe(
+            '/api/product-providers/payment-gateways/count?productProviderExternalId=p-ana'
+        );
+        expect(seen.find((request) => request.url.includes('/admin-token'))).toEqual({
+            url: '/api/product-providers/p-ana/admin-token',
+            authorization: 'Bearer ana'
+        });
     });
 
     it('is private', async () => {
@@ -75,11 +87,17 @@ describe('GET /paymentInfo with the DPAS gateway', () => {
 
         const body = (await (await info()).json()) as { gatewaysCount: number; providerUrl: string };
 
-        expect(body).toEqual({ gatewaysCount: 1, providerUrl: `http://127.0.0.1:${gateway.port}/provider-admin/#/login?productProviderId=p-ana` });
+        expect(body).toEqual({
+            gatewaysCount: 1,
+            providerUrl: `http://127.0.0.1:${gateway.port}/provider-admin/#/login?productProviderId=p-ana`
+        });
     });
 
     it('is a 502 when the gateway cannot count, and never says a count of zero', async () => {
-        for (const answer of [(res: import('node:http').ServerResponse) => gateway.json(res, 500, '{}'), (res: import('node:http').ServerResponse) => void res.end('many')]) {
+        for (const answer of [
+            (res: import('node:http').ServerResponse) => gateway.json(res, 500, '{}'),
+            (res: import('node:http').ServerResponse) => void res.end('many')
+        ]) {
             gateway.answer(answer);
             expect((await info()).status).toBe(502);
         }

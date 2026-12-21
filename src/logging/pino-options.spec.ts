@@ -75,7 +75,12 @@ describe('buildPinoOptions', () => {
         const { lines, stream } = captureStream();
         const options = buildLoggerOptions(LOGGING);
         pino(options, stream).info('hello');
-        expect(lines[0]).toMatchObject({ level: 'info', service: 'bae-logic-proxy', version: expect.any(String) as unknown, msg: 'hello' });
+        expect(lines[0]).toMatchObject({
+            level: 'info',
+            service: 'bae-logic-proxy',
+            version: expect.any(String) as unknown,
+            msg: 'hello'
+        });
         expect(buildLoggerOptions({ ...LOGGING, format: 'pretty' }).formatters).toBeUndefined();
     });
 
@@ -85,7 +90,10 @@ describe('buildPinoOptions', () => {
         const logger = pino(redact === undefined ? {} : { redact }, stream);
 
         logger.info({
-            req: { headers: { authorization: 'Bearer secret', cookie: 'sid=1', accept: 'json' }, body: { password: 'p' } }
+            req: {
+                headers: { authorization: 'Bearer secret', cookie: 'sid=1', accept: 'json' },
+                body: { password: 'p' }
+            }
         });
 
         expect(lines[0]).toMatchObject({

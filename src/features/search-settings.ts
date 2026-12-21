@@ -23,7 +23,10 @@ export class SearchSettings {
         let value = false;
         try {
             const saved = (await this.documents.findById(SEARCH_SETTINGS_DOCUMENT_ID))?.['search'];
-            value = typeof saved === 'object' && saved !== null && (saved as Record<string, unknown>)['useQueryKeyword'] === true;
+            value =
+                typeof saved === 'object' &&
+                saved !== null &&
+                (saved as Record<string, unknown>)['useQueryKeyword'] === true;
         } catch (error) {
             this.logger.warn({ err: error }, 'The settings of the search could not be read');
         }

@@ -14,7 +14,7 @@ const verifier = (
     answer: unknown = { access_token: verifierToken(LEAR_EMPLOYEE), refresh_token: 'refresh-1', expires_in: 600 },
     status = 200
 ) => {
-    const calls: { url: string, body: URLSearchParams }[] = [];
+    const calls: { url: string; body: URLSearchParams }[] = [];
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = urlOf(input);
         if (url.endsWith('/.well-known/jwks')) {

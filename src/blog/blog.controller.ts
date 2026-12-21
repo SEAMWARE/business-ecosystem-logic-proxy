@@ -1,4 +1,16 @@
-import { All, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+    All,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    HttpCode,
+    Param,
+    Patch,
+    Post,
+    UseGuards,
+    UseInterceptors
+} from '@nestjs/common';
 import { Public } from '../auth/public.decorator';
 import { NotFoundError } from '../common/domain-error';
 import { AdministratorGuard } from '../tmf/administrator.guard';
@@ -43,8 +55,14 @@ export class BlogController {
 
     @UseGuards(AdministratorGuard)
     @Patch(':id')
-    async update(@Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<{ message: string; patchedBlog: BlogView }> {
-        const patchedBlog = await this.blog.update(id, parseRequest(blogChangeForm, JSON.parse(body), 'Validation failed'));
+    async update(
+        @Param('id') id: string,
+        @Body(JsonObjectBodyPipe) body: string
+    ): Promise<{ message: string; patchedBlog: BlogView }> {
+        const patchedBlog = await this.blog.update(
+            id,
+            parseRequest(blogChangeForm, JSON.parse(body), 'Validation failed')
+        );
         return { message: 'Blog entry patched successfully', patchedBlog };
     }
 

@@ -50,7 +50,7 @@ export const validateNameAndDescription = (
     specification: Record<string, unknown>,
     noun: string,
     creating: boolean,
-    limits: { nameLength: number, descriptionLength: number }
+    limits: { nameLength: number; descriptionLength: number }
 ): void => {
     const { name, description } = specification;
     if (name !== undefined && name !== null) {

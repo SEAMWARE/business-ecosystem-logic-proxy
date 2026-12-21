@@ -23,9 +23,29 @@ const EU = [{ name: 'Region', productSpecCharacteristicValue: [{ value: 'EU' }] 
 const US = [{ name: 'Region', productSpecCharacteristicValue: [{ value: 'US' }] }];
 
 type Price = Record<string, unknown>;
-const price = (extra: Price = {}): Price => ({ id: 'comp-1', isBundle: false, priceType: 'recurring', price: { value: 5, unit: 'EUR' }, relatedParty: [SELLER], ...extra });
-const plan = (extra: Price = {}): Price => ({ id: 'plan-1', isBundle: true, bundledPopRelationship: [{ id: 'comp-1' }], relatedParty: [SELLER], ...extra });
-const constraint = (extra: Price = {}): Price => ({ id: 'cons-1', isBundle: false, priceType: 'constraint', prodSpecCharValueUse: EU, relatedParty: [SELLER], ...extra });
+const price = (extra: Price = {}): Price => ({
+    id: 'comp-1',
+    isBundle: false,
+    priceType: 'recurring',
+    price: { value: 5, unit: 'EUR' },
+    relatedParty: [SELLER],
+    ...extra
+});
+const plan = (extra: Price = {}): Price => ({
+    id: 'plan-1',
+    isBundle: true,
+    bundledPopRelationship: [{ id: 'comp-1' }],
+    relatedParty: [SELLER],
+    ...extra
+});
+const constraint = (extra: Price = {}): Price => ({
+    id: 'cons-1',
+    isBundle: false,
+    priceType: 'constraint',
+    prodSpecCharValueUse: EU,
+    relatedParty: [SELLER],
+    ...extra
+});
 
 interface Seen {
     method: string | undefined;
@@ -42,7 +62,10 @@ let failing: string | undefined;
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -54,19 +77,31 @@ afterAll(async () => {
     await upstream.stop();
 });
 
-const refersTo = (list: unknown, id: string): boolean => Array.isArray(list) && list.some((one: { id?: string }) => one.id === id);
+const refersTo = (list: unknown, id: string): boolean =>
+    Array.isArray(list) && list.some((one: { id?: string }) => one.id === id);
 
 beforeEach(() => {
     upstream.reset();
     seen = [];
     failing = undefined;
     featuresOn.clear();
-    stored = { 'comp-1': price(), 'plan-1': plan(), 'cons-1': constraint(), 'comp-other': price({ id: 'comp-other', relatedParty: [OTHER] }) };
+    stored = {
+        'comp-1': price(),
+        'plan-1': plan(),
+        'cons-1': constraint(),
+        'comp-other': price({ id: 'comp-other', relatedParty: [OTHER] })
+    };
     upstream.answer((res) => {
         const request = upstream.seen;
         const target = new URL(`http://x${request?.url ?? ''}`);
-        seen.push({ method: request?.method, path: target.pathname, search: target.searchParams, body: request?.body ?? '' });
-        const [, kind, id] = /^\/tmf-api\/productCatalogManagement\/v4\/(\w+)(?:\/([^/]+))?$/.exec(target.pathname) ?? [];
+        seen.push({
+            method: request?.method,
+            path: target.pathname,
+            search: target.searchParams,
+            body: request?.body ?? ''
+        });
+        const [, kind, id] =
+            /^\/tmf-api\/productCatalogManagement\/v4\/(\w+)(?:\/([^/]+))?$/.exec(target.pathname) ?? [];
         if (target.pathname.startsWith('/tmf-api/party/v4/')) {
             upstream.json(res, 200, JSON.stringify({ id: 'p-ana', externalReference: [] }));
         } else if (kind !== 'productOfferingPrice') {
@@ -85,7 +120,10 @@ beforeEach(() => {
             const bundled = target.searchParams.get('bundledPopRelationship.id');
             const related = target.searchParams.get('popRelationship.id');
             const found = Object.values(stored).filter(
-                (one) => (ids === undefined || ids.includes(String(one['id']))) && (bundled === null || refersTo(one['bundledPopRelationship'], bundled)) && (related === null || refersTo(one['popRelationship'], related))
+                (one) =>
+                    (ids === undefined || ids.includes(String(one['id']))) &&
+                    (bundled === null || refersTo(one['bundledPopRelationship'], bundled)) &&
+                    (related === null || refersTo(one['popRelationship'], related))
             );
             upstream.json(res, 200, JSON.stringify(found));
         }
@@ -95,12 +133,23 @@ beforeEach(() => {
 const writes = () => seen.filter((request) => request.method !== 'GET');
 const sent = (request: Seen | undefined) => JSON.parse(request?.body ?? '{}') as Record<string, unknown>;
 const send = (method: string, path: string, headers: Record<string, string>, body?: object) =>
-    fetch(`${url}${path}`, { method, headers: { ...JSON_HEADERS, ...headers }, body: body === undefined ? null : JSON.stringify(body) });
+    fetch(`${url}${path}`, {
+        method,
+        headers: { ...JSON_HEADERS, ...headers },
+        body: body === undefined ? null : JSON.stringify(body)
+    });
 const post = (body: object, headers = AS_SELLER) => send('POST', '/catalog/productOfferingPrice', headers, body);
-const patch = (body: object, id = 'comp-1', headers = AS_SELLER) => send('PATCH', `/catalog/productOfferingPrice/${id}`, headers, body);
+const patch = (body: object, id = 'comp-1', headers = AS_SELLER) =>
+    send('PATCH', `/catalog/productOfferingPrice/${id}`, headers, body);
 const said = async (response: Response): Promise<string> => ((await response.json()) as { error?: string }).error ?? '';
 
-const make = (extra: Price = {}): Price => ({ name: 'Monthly', priceType: 'recurring', isBundle: false, price: { value: '9.99', unit: 'EUR' }, ...extra });
+const make = (extra: Price = {}): Price => ({
+    name: 'Monthly',
+    priceType: 'recurring',
+    isBundle: false,
+    price: { value: '9.99', unit: 'EUR' },
+    ...extra
+});
 
 describe('reading the prices', () => {
     it('gives one to anybody, and the list with the filters that the portal asks', async () => {
@@ -108,7 +157,10 @@ describe('reading the prices', () => {
         expect((await fetch(`${url}/catalog/productOfferingPrice?id=comp-1,plan-1&limit=2`)).status).toBe(200);
         const filtered = seen.at(-1)?.search;
         expect(filtered?.get('id')).toBe('comp-1,plan-1');
-        expect((await fetch(`${url}/catalog/productOfferingPrice?bundledPopRelationship.id=comp-1&offset=0&limit=100`)).status).toBe(200);
+        expect(
+            (await fetch(`${url}/catalog/productOfferingPrice?bundledPopRelationship.id=comp-1&offset=0&limit=100`))
+                .status
+        ).toBe(200);
         expect((await fetch(`${url}/catalog/productOfferingPrice?usageSpecId=us-1`)).status).toBe(200);
     });
 
@@ -126,7 +178,9 @@ describe('creating a price', () => {
         const [made] = writes();
         expect(made).toMatchObject({ method: 'POST', path: `${API}/productOfferingPrice` });
         const body = sent(made);
-        expect((body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)).toEqual(['p-shop:Seller']);
+        expect(
+            (body['relatedParty'] as { id: string; role: string }[]).map((party) => `${party.id}:${party.role}`)
+        ).toEqual(['p-shop:Seller']);
         expect(body['@schemaLocation']).toMatch(/PriceComponent/);
         expect(body['validFor']).toBeTruthy();
         await post({ ...make(), isBundle: true, price: undefined, bundledPopRelationship: [{ id: 'comp-1' }] });
@@ -148,7 +202,9 @@ describe('creating a price', () => {
         expect((await post(make({ price: { value: 1, unit: 'XXY' } }))).status).toBe(422);
         expect((await post(make({ price: { value: 1 } }))).status).toBe(422);
         expect(await said(await post(make({ unitOfMeasure: { amount: 0, units: 'GB' } })))).toMatch(/^Amount must be/);
-        expect(await said(await post(make({ priceType: 'discount', percentage: 120, price: undefined })))).toMatch(/^Discount must be/);
+        expect(await said(await post(make({ priceType: 'discount', percentage: 120, price: undefined })))).toMatch(
+            /^Discount must be/
+        );
         expect(writes()).toEqual([]);
     });
 
@@ -163,35 +219,100 @@ describe('creating a price', () => {
         stored['comp-us'] = price({ id: 'comp-us', prodSpecCharValueUse: US });
         stored['cons-2'] = constraint({ id: 'cons-2' });
         const made = (extra: Price) => post(make({ isBundle: true, price: undefined, ...extra }));
-        expect((await made({ bundledPopRelationship: [{ id: 'comp-1' }, { id: 'comp-us' }], popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }] })).status).toBe(201);
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'comp-eu' }], popRelationship: [{ id: 'cons-1', relationshipType: 'Constraint' }] }))).toBe('The price plan contains a price component that uses a forbidden characteristic');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'nobody' }] }))).toBe('The price component nobody referenced by the price plan cannot be accessed or does not exist');
-        expect(await said(await made({ bundledPopRelationship: [{}] }))).toBe('The price plan contains a price component reference without an id');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'plan-1' }] }))).toBe('The price plan can only contain price components with isBundle set to false');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'cons-1' }] }))).toBe('A constraint price cannot be included as a price component of a price plan');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'comp-1' }], prodSpecCharValueUse: EU, popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }] }))).toBe(
-            'A price plan with prodSpecCharValueUse cannot reference a constraint'
+        expect(
+            (
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }, { id: 'comp-us' }],
+                    popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }]
+                })
+            ).status
+        ).toBe(201);
+        expect(
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-eu' }],
+                    popRelationship: [{ id: 'cons-1', relationshipType: 'Constraint' }]
+                })
+            )
+        ).toBe('The price plan contains a price component that uses a forbidden characteristic');
+        expect(await said(await made({ bundledPopRelationship: [{ id: 'nobody' }] }))).toBe(
+            'The price component nobody referenced by the price plan cannot be accessed or does not exist'
+        );
+        expect(await said(await made({ bundledPopRelationship: [{}] }))).toBe(
+            'The price plan contains a price component reference without an id'
+        );
+        expect(await said(await made({ bundledPopRelationship: [{ id: 'plan-1' }] }))).toBe(
+            'The price plan can only contain price components with isBundle set to false'
+        );
+        expect(await said(await made({ bundledPopRelationship: [{ id: 'cons-1' }] }))).toBe(
+            'A constraint price cannot be included as a price component of a price plan'
         );
         expect(
-            await said(await made({ bundledPopRelationship: [{ id: 'comp-1' }], popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }, { id: 'cons-2', relationshipType: 'constraint' }] }))
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }],
+                    prodSpecCharValueUse: EU,
+                    popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }]
+                })
+            )
+        ).toBe('A price plan with prodSpecCharValueUse cannot reference a constraint');
+        expect(
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }],
+                    popRelationship: [
+                        { id: 'cons-1', relationshipType: 'constraint' },
+                        { id: 'cons-2', relationshipType: 'constraint' }
+                    ]
+                })
+            )
         ).toBe('The price plan can only reference one constraint price');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'comp-1' }], popRelationship: [{ relationshipType: 'constraint' }] }))).toBe('The price plan contains a constraint reference without an id');
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'comp-1' }], popRelationship: [{ id: 'comp-1', relationshipType: 'constraint' }] }))).toBe(
+        expect(
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }],
+                    popRelationship: [{ relationshipType: 'constraint' }]
+                })
+            )
+        ).toBe('The price plan contains a constraint reference without an id');
+        expect(
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }],
+                    popRelationship: [{ id: 'comp-1', relationshipType: 'constraint' }]
+                })
+            )
+        ).toBe(
             'The constraint relationship must reference a non-bundled ProductOfferingPrice with priceType constraint'
         );
-        expect(await said(await made({ bundledPopRelationship: [{ id: 'comp-1' }], popRelationship: [{ id: 'gone', relationshipType: 'constraint' }] }))).toBe(
-            'The constraint gone referenced by the price plan cannot be accessed or does not exist'
-        );
+        expect(
+            await said(
+                await made({
+                    bundledPopRelationship: [{ id: 'comp-1' }],
+                    popRelationship: [{ id: 'gone', relationshipType: 'constraint' }]
+                })
+            )
+        ).toBe('The constraint gone referenced by the price plan cannot be accessed or does not exist');
     });
 
     it('is refused when what it is made of cannot be read', async () => {
         failing = 'id=comp-1';
-        expect(await said(await post(make({ isBundle: true, price: undefined, bundledPopRelationship: [{ id: 'comp-1' }] })))).toBe('The price components referenced by the price plan cannot be retrieved');
-        expect((await post(make({ isBundle: true, price: undefined, bundledPopRelationship: [{ id: 'a/b' }] }))).status).toBe(422);
+        expect(
+            await said(
+                await post(make({ isBundle: true, price: undefined, bundledPopRelationship: [{ id: 'comp-1' }] }))
+            )
+        ).toBe('The price components referenced by the price plan cannot be retrieved');
+        expect(
+            (await post(make({ isBundle: true, price: undefined, bundledPopRelationship: [{ id: 'a/b' }] }))).status
+        ).toBe(422);
     });
 
     it('does not let a constraint name a compliance characteristic', async () => {
-        const body = make({ priceType: 'constraint', prodSpecCharValueUse: [{ name: ' Compliance:VC ', productSpecCharacteristicValue: [{ value: 'x' }] }], price: undefined });
+        const body = make({
+            priceType: 'constraint',
+            prodSpecCharValueUse: [{ name: ' Compliance:VC ', productSpecCharacteristicValue: [{ value: 'x' }] }],
+            price: undefined
+        });
         expect(await said(await post(body))).toBe('Compliance characteristics cannot be used in price constraints');
         expect((await post({ ...body, prodSpecCharValueUse: EU })).status).toBe(201);
     });
@@ -202,7 +323,10 @@ describe('changing a price', () => {
         expect((await patch({ name: 'New' })).status).toBe(200);
         const [made] = writes();
         expect(made).toMatchObject({ method: 'PATCH', path: `${API}/productOfferingPrice/comp-1` });
-        expect(sent(made)).toMatchObject({ name: 'New', '@schemaLocation': expect.stringMatching(/PriceComponent/) as string });
+        expect(sent(made)).toMatchObject({
+            name: 'New',
+            '@schemaLocation': expect.stringMatching(/PriceComponent/) as string
+        });
         expect(sent(made)['validFor']).toBeTruthy();
         stored['comp-1'] = price({ validFor: { startDateTime: '2020-01-01T00:00:00Z' } });
         await patch({ name: 'Newer' });
@@ -229,24 +353,41 @@ describe('changing a price', () => {
 
     it('does not let a component use what the constraint of its plans forbids', async () => {
         stored['plan-1'] = plan({ popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }] });
-        expect(await said(await patch({ prodSpecCharValueUse: EU }))).toBe('The price component uses a characteristic forbidden by one of its price plans');
+        expect(await said(await patch({ prodSpecCharValueUse: EU }))).toBe(
+            'The price component uses a characteristic forbidden by one of its price plans'
+        );
         expect((await patch({ prodSpecCharValueUse: US })).status).toBe(200);
         expect((await patch({ prodSpecCharValueUse: [] })).status).toBe(200);
         stored['plan-1'] = plan({ popRelationship: [{ id: 'missing', relationshipType: 'constraint' }] });
-        expect(await said(await patch({ prodSpecCharValueUse: US }))).toBe('A price plan references an invalid constraint price');
+        expect(await said(await patch({ prodSpecCharValueUse: US }))).toBe(
+            'A price plan references an invalid constraint price'
+        );
         failing = 'bundledPopRelationship.id';
-        expect(await said(await patch({ prodSpecCharValueUse: US }))).toBe('The price plans referencing the price component cannot be retrieved');
+        expect(await said(await patch({ prodSpecCharValueUse: US }))).toBe(
+            'The price plans referencing the price component cannot be retrieved'
+        );
     });
 
     it('does not let a constraint forbid what the components of its plans use', async () => {
         stored['comp-1'] = price({ prodSpecCharValueUse: EU });
         stored['plan-1'] = plan({ popRelationship: [{ id: 'cons-1', relationshipType: 'constraint' }] });
-        expect(await said(await patch({ prodSpecCharValueUse: EU }, 'cons-1'))).toBe('The price plan contains a price component that uses a forbidden characteristic');
+        expect(await said(await patch({ prodSpecCharValueUse: EU }, 'cons-1'))).toBe(
+            'The price plan contains a price component that uses a forbidden characteristic'
+        );
         expect((await patch({ prodSpecCharValueUse: US }, 'cons-1')).status).toBe(200);
         expect((await patch({ name: 'Renamed' }, 'cons-1')).status).toBe(200);
-        expect(await said(await patch({ prodSpecCharValueUse: [{ name: 'compliance:x', productSpecCharacteristicValue: [{ value: 'y' }] }] }, 'cons-1'))).toBe(
-            'Compliance characteristics cannot be used in price constraints'
-        );
+        expect(
+            await said(
+                await patch(
+                    {
+                        prodSpecCharValueUse: [
+                            { name: 'compliance:x', productSpecCharacteristicValue: [{ value: 'y' }] }
+                        ]
+                    },
+                    'cons-1'
+                )
+            )
+        ).toBe('Compliance characteristics cannot be used in price constraints');
     });
 
     it('takes a plan with other components when its constraint allows them, and checks them only when they change', async () => {

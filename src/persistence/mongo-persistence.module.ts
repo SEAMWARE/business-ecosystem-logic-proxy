@@ -7,7 +7,10 @@ import { MongoConnectionService } from './mongo-connection.service';
 // retrying, so the server starts (and can report it is not ready) while Mongo is down.
 @Global()
 @Module({
-    providers: [{ provide: getConnectionToken(), useFactory: () => mongoose.createConnection() }, MongoConnectionService],
+    providers: [
+        { provide: getConnectionToken(), useFactory: () => mongoose.createConnection() },
+        MongoConnectionService
+    ],
     exports: [getConnectionToken(), MongoConnectionService]
 })
 export class MongoPersistenceModule {}

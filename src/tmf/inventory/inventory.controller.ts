@@ -19,7 +19,11 @@ export class InventoryController {
 
     @Get('product/:id')
     read(@Param('id', ResourceIdPipe) id: string, @Req() req: Request, @Res() res: Response): Promise<void> {
-        return this.owned.read(req, res, { upstream: 'tmforum.inventory', path: `/product/${encodeURIComponent(id)}`, noun: 'product' });
+        return this.owned.read(req, res, {
+            upstream: 'tmforum.inventory',
+            path: `/product/${encodeURIComponent(id)}`,
+            noun: 'product'
+        });
     }
 
     @All(['', '{*path}'])

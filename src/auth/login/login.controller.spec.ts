@@ -11,7 +11,11 @@ const config = {
 } as unknown as AppConfigService;
 
 const setup = () => {
-    const login = { begin: vi.fn().mockResolvedValue('https://idp.example.org/authorize'), complete: vi.fn(), end: vi.fn().mockResolvedValue(undefined) };
+    const login = {
+        begin: vi.fn().mockResolvedValue('https://idp.example.org/authorize'),
+        complete: vi.fn(),
+        end: vi.fn().mockResolvedValue(undefined)
+    };
     const controller = new LoginController(login as unknown as LoginService, config);
     const res = { redirect: vi.fn(), header: vi.fn() };
     const session = {
