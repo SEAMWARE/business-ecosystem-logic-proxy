@@ -5,7 +5,7 @@ import { AuthModule } from '../../auth/auth.module';
 import { createApp } from '../../bootstrap';
 import { AppConfigModule } from '../../config/app-config.module';
 import { LoggingModule } from '../../logging/logging.module';
-import { AS_ORGANISATION, AS_SELLER, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
+import { AS_SELLER, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
 import { FakeUpstream } from '../../testing/fake-upstream';
 import { CatalogDefaults } from '../catalog/catalog-defaults';
 import { SUPPORT_SPECIFICATION } from './software-rules';
@@ -605,8 +605,10 @@ describe('the delete of a draft software specification', () => {
     });
 
     it('is only deleted by its owner', async () => {
-        world.current = draft();
-        const res = await retire({ ...AS_ORGANISATION });
+        world.current = reply(
+            software({ lifecycleStatus: 'Active', relatedParty: [{ id: 'p-other', role: 'Seller' }] })
+        );
+        const res = await retire();
 
         expect(res.status).toBe(403);
         expect(steps()).toEqual(['GET /resourceSpecification/sw-1']);
