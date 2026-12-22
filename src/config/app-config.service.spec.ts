@@ -132,7 +132,7 @@ const VALUE: AppConfig = {
         extra: {}
     },
     stats: { ttlMs: 86400000, retryDelayMs: 600000, providerTtlMs: 60000 },
-    web: { staticFiles: '' },
+    web: { staticFiles: '', themesDir: '' },
     health: { mongoPingTimeoutMs: 1000 },
     metrics: {
         enabled: false,

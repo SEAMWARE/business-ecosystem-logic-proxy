@@ -1,11 +1,11 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PORTAL_DIR, PortalFallbackFilter, portalDir, servePortal } from './portal-static';
+import { PORTAL_DIR, PortalFallbackFilter, hasTheme, portalDir, servePortal } from './portal-static';
 
 @Controller('api')
 class ApiController {
@@ -19,15 +19,25 @@ class ApiController {
 class Root {}
 
 const dir = mkdtempSync(join(tmpdir(), 'portal-'));
+const themes = mkdtempSync(join(tmpdir(), 'themes-'));
+
+const writeTheme = (root: string, name: string, content: string): void => {
+    mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, name, 'theme.json'), content);
+};
 let app: NestExpressApplication;
 let url: string;
 
 beforeAll(async () => {
     writeFileSync(join(dir, 'index.html'), '<html>portal</html>');
     writeFileSync(join(dir, 'main.js'), 'console.log(1)');
+    writeTheme(themes, 'acme', 'of the operator');
+    writeTheme(themes, 'dome', 'of the operator');
+    writeTheme(join(dir, 'themes'), 'dome', 'of the portal');
+    writeTheme(join(dir, 'themes'), 'other', 'of the portal');
     app = await NestFactory.create<NestExpressApplication>(Root, { logger: false });
     app.useGlobalFilters(new PortalFallbackFilter(dir));
-    servePortal(app, dir);
+    servePortal(app, dir, themes);
     await app.listen(0);
     url = await app.getUrl();
 });
@@ -35,6 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+    rmSync(themes, { recursive: true, force: true });
 });
 
 const asBrowser = { accept: 'text/html,application/xhtml+xml' };
@@ -63,6 +74,29 @@ describe('the portal', () => {
 
     it('leaves the routes of the API as they are', async () => {
         expect(await (await fetch(`${url}/api`, { headers: asBrowser })).json()).toEqual({ from: 'api' });
+    });
+});
+
+describe('the themes', () => {
+    const read = async (path: string) => (await fetch(`${url}${path}`)).text();
+
+    it('are those of the operator, and those of the portal for the rest', async () => {
+        expect(await read('/themes/acme/theme.json')).toBe('of the operator');
+        expect(await read('/themes/dome/theme.json')).toBe('of the operator');
+        expect(await read('/themes/other/theme.json')).toBe('of the portal');
+    });
+
+    it('answer 404 for a file that is in neither', async () => {
+        const res = await fetch(`${url}/themes/acme/i18n/en.json`, { headers: { accept: 'application/json' } });
+        expect(res.status).toBe(404);
+    });
+
+    it('are known to be there or not by their theme.json, the built-in one needing none', () => {
+        for (const name of ['', 'default', 'BAE', 'acme', 'ACME', 'other']) {
+            expect(hasTheme(name, themes, dir)).toBe(true);
+        }
+        expect(hasTheme('missing', themes, dir)).toBe(false);
+        expect(hasTheme('acme', '', dir)).toBe(false);
     });
 });
 

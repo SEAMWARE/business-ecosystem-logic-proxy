@@ -5,7 +5,7 @@ import { createApp } from './bootstrap';
 import { loadAppConfig } from './config/config.loader';
 import { envNameFor, type LegacyVariable } from './config/legacy-env';
 import type { AppConfig } from './config/config.schema';
-import { hasPortal, portalDirOf, servePortal } from './portal/portal-static';
+import { hasPortal, hasTheme, portalDirOf, servePortal, themesDirOf } from './portal/portal-static';
 import { buildHttpsOptions } from './https/https-options';
 import { configureSecurity } from './security/configure-security';
 import { buildLoggerOptions } from './logging/pino-options';
@@ -68,7 +68,14 @@ export const start = async (options: StartOptions): Promise<RunningServer> => {
         if (!hasPortal(portal)) {
             logger.warn({ dir: portal }, 'There is no portal to serve: the directory has no index.html');
         }
-        servePortal(app, portal);
+        const themesDir = themesDirOf(app);
+        if (!hasTheme(config.portal.theme, themesDir, portal)) {
+            logger.warn(
+                { theme: config.portal.theme, themesDir },
+                'The portal will use its default theme: there is no theme.json for the configured one'
+            );
+        }
+        servePortal(app, portal, themesDir);
         app.set('trust proxy', config.http.trustedProxies.length === 0 ? false : config.http.trustedProxies);
         await (config.app.host === undefined
             ? app.listen(config.app.port)
