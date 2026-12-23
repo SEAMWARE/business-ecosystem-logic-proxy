@@ -22,7 +22,6 @@ export class MongooseConfigDocumentRepository extends ConfigDocumentRepository {
             return undefined;
         }
         const { _id, ...document } = found;
-        void _id;
         return document as ConfigDocument;
     }
 

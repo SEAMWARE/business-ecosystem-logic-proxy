@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { BadGatewayError, DomainError, ForbiddenError } from '../../common/domain-error';
@@ -94,8 +94,6 @@ const reasonOf = (error: unknown): string => (error instanceof Error ? error.mes
  */
 @Injectable()
 export class ProductSpecifications extends Specifications {
-    private readonly log = new Logger(ProductSpecifications.name);
-
     constructor(
         proxy: TmfProxy,
         owned: OwnedResources,

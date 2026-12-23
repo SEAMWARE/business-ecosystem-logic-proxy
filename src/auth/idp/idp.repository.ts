@@ -14,7 +14,6 @@ export class IdpRepository extends MongooseRepository<Idp> {
     async search(text: string): Promise<Idp[]> {
         const found = await this.model.find({ $text: { $search: String(text) } }).lean<(Idp & { _id?: unknown })[]>();
         return found.map(({ _id, ...idp }) => {
-            void _id;
             return idp as Idp;
         });
     }

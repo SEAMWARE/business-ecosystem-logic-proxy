@@ -4,7 +4,6 @@ import { assertSafeFields, assertSafeFilter, isAnyOfFilter, Repository, type Fil
 
 const withoutMongoId = <T>(raw: Record<string, unknown>): T => {
     const { _id, ...rest } = raw;
-    void _id;
     return rest as T;
 };
 

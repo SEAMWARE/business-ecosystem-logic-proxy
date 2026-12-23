@@ -86,7 +86,7 @@ export const ConfigSchema = z
             })
             .refine((app) => app.shutdownTimeoutMs > app.shutdownDelayMs, {
                 path: ['shutdownTimeoutMs'],
-                message: 'must be greater than app.shutdownDelayMs'
+                error: 'must be greater than app.shutdownDelayMs'
             })
             .superRefine((app, ctx) => {
                 if (!app.https.enabled) {
@@ -155,12 +155,11 @@ export const ConfigSchema = z
                         (part) => part === undefined
                     ),
                 {
-                    message:
-                        'mongo.uri cannot be given together with mongo.host, port, database, user, password or authSource'
+                    error: 'mongo.uri cannot be given together with mongo.host, port, database, user, password or authSource'
                 }
             )
             .refine((mongo) => (mongo.user === undefined) === (mongo.password === undefined), {
-                message: 'mongo.user and mongo.password go together'
+                error: 'mongo.user and mongo.password go together'
             }),
         auth: z.object({
             propagateToken: booleanLike,
@@ -223,7 +222,7 @@ export const ConfigSchema = z
                 })
                 .refine((store) => store.type !== 'mongo' || store.encryptionKey !== undefined, {
                     path: ['encryptionKey'],
-                    message: 'is required when auth.store.type is mongo'
+                    error: 'is required when auth.store.type is mongo'
                 }),
             // Identity providers that an administrator adds at run time (`/IDP`). They are all i4Trust: the proxy is a client of each with
             // its own EORI, and signs with one key and one certificate chain (paths of PEM files)
@@ -239,7 +238,7 @@ export const ConfigSchema = z
                         !login.enabled ||
                         (login.eori !== undefined && login.tokenKey !== undefined && login.tokenCrt !== undefined),
                     {
-                        message: 'eori, tokenKey and tokenCrt are required when auth.externalLogin.enabled is true'
+                        error: 'eori, tokenKey and tokenCrt are required when auth.externalLogin.enabled is true'
                     }
                 ),
             // The login with verifiable credentials (SIOP). With it on it is the main identity provider, instead of the one of `auth.idp`.
@@ -282,8 +281,7 @@ export const ConfigSchema = z
                             vc.callbackUrl !== undefined &&
                             vc.verifierHost !== undefined),
                     {
-                        message:
-                            'clientId, a private key (privateKey or privateKeyFile), callbackUrl and verifierHost are required when auth.vc.enabled is true'
+                        error: 'clientId, a private key (privateKey or privateKeyFile), callbackUrl and verifierHost are required when auth.vc.enabled is true'
                     }
                 ),
             // The portal of another site that the user is sent to after the login, with the access token in the address (empty: the one of
@@ -306,7 +304,7 @@ export const ConfigSchema = z
             })
             .refine((purchase) => purchase.paymentProvider !== 'dpas' || purchase.paymentGateway !== undefined, {
                 path: ['paymentGateway'],
-                message: 'is required when purchase.paymentProvider is dpas'
+                error: 'is required when purchase.paymentProvider is dpas'
             }),
         quotes: z.object({ enabled: booleanLike, api: z.string().min(1) }),
         tendering: z.object({ enabled: booleanLike, devButtonsOpenClose: booleanLike }),
@@ -340,7 +338,7 @@ export const ConfigSchema = z
                     })
                 )
                 .refine((list) => new Set(list.map((dashboard) => dashboard.dashboardId)).size === list.length, {
-                    message: 'a dashboardId is repeated'
+                    error: 'a dashboardId is repeated'
                 }),
             // Longest time to wait for Superset
             timeoutMs: z.coerce.number().int().positive()
@@ -376,7 +374,7 @@ export const ConfigSchema = z
             .object({ enabled: booleanLike, url: z.url().optional(), timeoutMs: z.coerce.number().int().positive() })
             .refine((templates) => !templates.enabled || templates.url !== undefined, {
                 path: ['url'],
-                message: 'is required when policyTemplates.enabled is true'
+                error: 'is required when policyTemplates.enabled is true'
             }),
         blueprints: z.object({ enabled: booleanLike }),
         software: z.object({ enabled: booleanLike }),
@@ -395,7 +393,7 @@ export const ConfigSchema = z
             .object({ enabled: booleanLike, contractDefinitionSchema: z.url().optional() })
             .refine((dsp) => !dsp.enabled || dsp.contractDefinitionSchema !== undefined, {
                 path: ['contractDefinitionSchema'],
-                message: 'is required when dsp.enabled is true'
+                error: 'is required when dsp.enabled is true'
             }),
         // With it on, an offering is launched only when its product has an image, its seller is an organisation with a country that is not
         // just initialised, and the product carries a compliance credential. The credential brings its own certificate and no trusted root is
@@ -416,7 +414,7 @@ export const ConfigSchema = z
             // The first label of the host may be a `*` (`https://*.example.org/schemas/`) and stands for one label; it is nowhere else
             schemaAllowList: z.array(
                 z.url().refine((prefix) => !prefix.replace('://*.', '://').includes('*'), {
-                    message: 'only the first label of the host can be a *, as in https://*.example.org/schemas/'
+                    error: 'only the first label of the host can be a *, as in https://*.example.org/schemas/'
                 })
             ),
             partyLocation: z.url(),
@@ -506,7 +504,7 @@ export const ConfigSchema = z
     })
     .refine((config) => !config.metrics.enabled || config.metrics.port !== config.app.port, {
         path: ['metrics', 'port'],
-        message: 'must differ from app.port'
+        error: 'must differ from app.port'
     });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;

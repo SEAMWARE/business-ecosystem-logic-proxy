@@ -1,0 +1,49 @@
+# Weekly version updates. Security updates are opened as soon as there is an advisory, whatever this schedule says.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # A release has to be a few days old before it is proposed
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # One pull request for the small updates; each major version comes on its own
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The driver has to be the one mongoose depends on: it moves when mongoose moves
+      - dependency-name: mongodb
+        update-types: ['version-update:semver-major']
+      # The types follow the Node.js version of .nvmrc
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # A new Node.js major is a change of .nvmrc, package.json and the workflows too
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
