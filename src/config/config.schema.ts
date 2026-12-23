@@ -474,8 +474,10 @@ export const ConfigSchema = z
             extra: z.record(z.string(), z.unknown())
         }),
         // Where the files of the web portal are read from: a directory with its `index.html`. Empty, they come from the `@seamware/bae-frontend` package
+        // `themesDir` holds the themes the operator adds to the portal, one folder each; they are served under `/themes`, over those of the portal
         web: z.object({
-            staticFiles: z.string()
+            staticFiles: z.string(),
+            themesDir: z.string()
         }),
         stats: z.object({
             ttlMs: z.coerce.number().int().positive(),

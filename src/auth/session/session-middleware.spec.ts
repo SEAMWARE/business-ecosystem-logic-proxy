@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service';
 import { MemoryAuthStore } from '../store/memory-auth-store';
 import { createSessionMiddleware } from './session-middleware';
@@ -29,11 +29,17 @@ const run = (middleware: ReturnType<typeof createSessionMiddleware>, req: Record
 describe('createSessionMiddleware', () => {
     const secret = 's'.repeat(32);
 
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     it('refuses to be built without a secret', () => {
         expect(() => createSessionMiddleware(configWith({}), new MemoryAuthStore(10))).toThrow('auth.session.secret');
     });
 
     it('gives each request a session that has the cookie settings of the configuration', async () => {
+        // The cookie derives its age from the clock, so a millisecond in between would change it
+        vi.useFakeTimers({ toFake: ['Date'] });
         const middleware = createSessionMiddleware(
             configWith({ secret, cookieSameSite: 'strict' }),
             new MemoryAuthStore(10)

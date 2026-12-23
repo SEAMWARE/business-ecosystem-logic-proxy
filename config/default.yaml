@@ -220,6 +220,7 @@ portal:
 
 web:
   staticFiles: ""
+  themesDir: ""
 
 stats:
   ttlMs: 86400000

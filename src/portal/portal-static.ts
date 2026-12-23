@@ -37,8 +37,38 @@ export const hasPortal = (dir: string): boolean => existsSync(join(dir, 'index.h
 const escapeHtml = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** The directory of the themes of the operator, when the configuration names one. */
+export const themesDirOf = (app: NestExpressApplication): string => {
+    try {
+        const { themesDir } = app.get(AppConfigService, { strict: false }).web;
+        return themesDir === '' ? '' : resolve(themesDir);
+    } catch {
+        return '';
+    }
+};
+
+// The theme that is built into the portal: it has no folder
+const BUILT_IN_THEMES = ['', 'default', 'bae'];
+
+/** Whether the portal can read the theme of this name, from the directory of the operator or from the ones it brings. */
+export const hasTheme = (name: string, themesDir: string, portal: string): boolean => {
+    const theme = name.trim().toLowerCase();
+    if (BUILT_IN_THEMES.includes(theme)) {
+        return true;
+    }
+    return [themesDir, join(portal, 'themes')].some((dir) => dir !== '' && existsSync(join(dir, theme, 'theme.json')));
+};
+
 /** Serves the files of the portal. It goes after the security headers, so they are on the files too. */
-export const servePortal = (app: NestExpressApplication, dir: string = portalDirOf(app)): void => {
+export const servePortal = (
+    app: NestExpressApplication,
+    dir: string = portalDirOf(app),
+    themesDir: string = themesDirOf(app)
+): void => {
+    // Before the portal, so a theme of the operator is read instead of the one of the same name the portal brings
+    if (themesDir !== '') {
+        app.useStaticAssets(themesDir, { prefix: '/themes' });
+    }
     if (hasPortal(dir)) {
         app.useStaticAssets(dir, { index: ['index.html'] });
     }

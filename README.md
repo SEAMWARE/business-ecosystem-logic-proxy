@@ -49,7 +49,8 @@ The web portal served by the Logic Proxy (the `@seamware/bae-frontend` package, 
 Marketplace (colors, logos, navigation links, texts, etc.), refer to the BAE Frontend repository: its
 README explains how to create a new theme and how to build a Logic Proxy image that includes it.
 
-The theme to be used is selected at runtime with the `BAE_LP_THEME` environment variable.
+The theme to be used is selected at runtime with the `BAE_LP_THEME` environment variable. To add a theme of your own without
+building anything, see [themes](docs/how-to/themes.md).
 
 # API Reference
 
