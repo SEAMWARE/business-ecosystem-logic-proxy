@@ -215,8 +215,8 @@ importers:
         specifier: ^1.13.19
         version: 1.13.19
       mongodb:
-        specifier: 7.9.0
-        version: 7.9.0
+        specifier: 7.9.1
+        version: 7.9.1
       mongoose:
         specifier: ^9.13.6
         version: 9.13.6
@@ -512,8 +512,8 @@ packages:
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
 
-  '@mongodb-js/saslprep@1.6.7':
-    resolution: {integrity: sha512-yImKTTk4NWb4y8fUMg7tIQ6IZ3my4IFv3WatQzvW6wniBrMcD5kyfPzM8xo00aZsFYLFPTb3vLrTVKJEGf9B3w==}
+  '@mongodb-js/saslprep@1.6.6':
+    resolution: {integrity: sha512-8YBBSPM/akRk9Rw8UKWfI4v9vLsNVWq+93+Wp6eI4VW8gORXvht99dVQtAk7O5pX0YIxEMfXXi4XLIrJal7h6g==}
 
   '@nestjs/cli@12.0.15':
     resolution: {integrity: sha512-oNZ70g6wtE8X82PflsW2xfW50u4XiJQwq6u4HafrgP9eVnSw6m+WqnX4/7K6ehaod5E0+WFrczjT19rx5SHlhA==}
@@ -1824,8 +1824,8 @@ packages:
     resolution: {integrity: sha512-URd78JJmwM5gzid/cJz/QH6RR53nOYQTygTxVEOGs+FIiiicY37oKwv9ak9xU2LBuNL70SZJobzuaPlxnPBsdg==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.9.0:
-    resolution: {integrity: sha512-HfpNb8qmfmNxno+Ml5JgHn/nyshK+8xF4ESLCXedRKuGLGRyAvkjcpjk19T2Q+rqC6/FlnZKll4if21R6xs/Tg==}
+  mongodb@7.9.1:
+    resolution: {integrity: sha512-OWtk/bcf8tx4Qe6lB8OsMksOwGGhC2FH+zl5UNwE+L7uz2VQDhCcnJThAvInEaBrEDaSsUWlMRbuFR4/TjF44w==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -2694,7 +2694,7 @@ snapshots:
 
   '@lukeed/csprng@1.1.0': {}
 
-  '@mongodb-js/saslprep@1.6.7':
+  '@mongodb-js/saslprep@1.6.6':
     dependencies:
       sparse-bitfield: 3.0.3
 
@@ -3707,7 +3707,7 @@ snapshots:
       find-cache-dir: 3.3.2
       follow-redirects: 1.16.3(debug@4.4.3)
       https-proxy-agent: 7.0.6
-      mongodb: 7.9.0
+      mongodb: 7.9.1
       new-find-package-json: 2.0.0
       semver: 7.8.6
       tar-stream: 3.3.0(bare-buffer@3.7.4)
@@ -3743,9 +3743,9 @@ snapshots:
       - socks
       - supports-color
 
-  mongodb@7.9.0:
+  mongodb@7.9.1:
     dependencies:
-      '@mongodb-js/saslprep': 1.6.7
+      '@mongodb-js/saslprep': 1.6.6
       bson: 7.4.0
       mongodb-connection-string-url: 7.0.3
 
@@ -3753,7 +3753,7 @@ snapshots:
     dependencies:
       '@standard-schema/spec': 1.1.0
       kareem: 3.4.1
-      mongodb: 7.9.0
+      mongodb: 7.9.1
       mpath: 0.9.0
       mquery: 6.0.1
       ms: 2.1.3
