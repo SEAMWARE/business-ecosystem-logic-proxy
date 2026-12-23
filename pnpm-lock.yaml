@@ -185,8 +185,8 @@ importers:
         specifier: ^0.16.1
         version: 0.16.1
       '@seamware/bae-frontend':
-        specifier: 5.0.0
-        version: 5.0.0
+        specifier: 5.1.0
+        version: 5.1.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -937,8 +937,8 @@ packages:
       rollup:
         optional: true
 
-  '@seamware/bae-frontend@5.0.0':
-    resolution: {integrity: sha512-cfjr1TBO25/sXrqelAaLL73xtJSjvda9WXdWwNRrHS5t7wgrFpplLvUuQnm6xWzohFYoGAhikWXweQpqB1VaWQ==}
+  '@seamware/bae-frontend@5.1.0':
+    resolution: {integrity: sha512-dbgKpPosnxtbV0Qr9ATJDN22Jn4gptBjT5Gb+zsRFOfQdSAu1XIqZwa+QOPrHL0DctQJbb/owRWB8RATV6HB2A==}
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -2990,7 +2990,7 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@seamware/bae-frontend@5.0.0': {}
+  '@seamware/bae-frontend@5.1.0': {}
 
   '@sindresorhus/is@4.6.0': {}
 
