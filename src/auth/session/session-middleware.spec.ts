@@ -45,11 +45,9 @@ describe('createSessionMiddleware', () => {
             new MemoryAuthStore(10)
         );
         const { req } = await run(middleware, {});
-        expect(req.session.cookie).toMatchObject({
-            httpOnly: true,
-            sameSite: 'strict',
-            secure: false,
-            originalMaxAge: 60_000
-        });
+        expect(req.session.cookie).toMatchObject({ httpOnly: true, sameSite: 'strict', secure: false });
+        // The library reads it as the time left of the cookie, so a millisecond that passes while it is made takes one off
+        expect(req.session.cookie.originalMaxAge).toBeGreaterThanOrEqual(59_000);
+        expect(req.session.cookie.originalMaxAge).toBeLessThanOrEqual(60_000);
     });
 });
