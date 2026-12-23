@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+It needs a charging backend with `orderManagement/notify/compliance` and with completion by item. Update it before the proxy, or with it.
+
+- A request to validate the compliance of a product is told to the charging backend, which emails the compliance team and the seller. An older charging backend sends no email at all.
+- The charging backend is told when a seller completes an order item, not only when the whole order is completed. An older charging backend would also create what is not completed yet.
+- With a search engine, `X-Total-Count` of the offerings and of the providers is the total the engine found. It was the number of items in the page.
+
 ## 13.0.0
 
 The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0, the last release of the Express 4 application, which is gone, with `config.js`, Passport and its strategies. Each API is a controller with its routes written out, taken from what the portal calls; what is not listed is not proxied.
@@ -7,6 +15,7 @@ The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0
 ### Highlights
 
 **Configuration**
+
 - Layered: `config/default.yaml`, then a YAML file (`CONFIG_FILE`, or `/etc/bae/config/application.yaml` when it exists), then environment variables named `BAE_<SECTION>__<KEY>` (`BAE_MONGO__RETRY_MAX_DELAY_MS` is `mongo.retryMaxDelayMs`; arrays and objects are JSON).
 - Validated at start-up with a schema: an invalid key stops the server and the message names it. There are no default hosts or secrets.
 - The `BAE_LP_*` variables of version 11 are still read, with a warning in the log that names the key that replaces each. See [docs/kubernetes.md](docs/kubernetes.md#configuration).
@@ -15,11 +24,13 @@ The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0
 - What the proxy takes or reads is a setting: body and upload sizes (`http.bodyLimit`, `http.uploadLimit`), and the `limits.*` of orders, cart items, notes, names, descriptions and lists.
 
 **Features**
+
 - Every feature has an `enabled` switch with its settings next to it. An administrator changes the switches at run time from the portal (`PATCH /config/features`), and the change is read by every instance within 5 seconds. The portal reads its settings from `GET /config`, which a module can extend.
 - An administrator also edits the filters of the search, the search engine setting, the default catalog and the settings of the analytics from the portal.
 - New switches: `datasets`, `apiAccess`, `blueprints`, `software`, `blogEnabled`, `complianceEnabled`, `policyTemplates`, `credentialTemplates`, `sovereigntyAssessment` (`BAE_LP_SOVEREIGNTY_ASSESSMENT_ENABLED`), and `party.editEnabled` for `BAE_LP_EDIT_PARTY`.
 
 **Catalog and software**
+
 - A launch that is refused answers every requirement that is not met as a list of codes in `errors`, next to `error`, and `GET /offering/:id/launch` tells the seller of an offering whether it can be launched and what stops it. The dates of the credential are read once its signature is known to be good, and a certificate that is not trusted is a code of its own.
 - A delete takes a draft (a specification, an offering or a catalog that was never launched) away for good, and only when nothing refers to it; what was launched is retired and stays. The root categories of a deleted catalog and the support package of a software specification go with it.
 - The policy and the credentials of a product specification can only be changed while it is active. A specification whose policy names files is marked, so that the marketplace's own contract manager enforces it.
@@ -27,18 +38,22 @@ The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0
 - The catalogs are listed with the page filled by the offerings that anybody may buy, and the categories of the system (software included) are the default ones.
 
 **Templates**
+
 - The predefined ODRL policies (`/policyTemplates`) are kept by the contract manager (`policyTemplates.url`): a seller reads them and an administrator changes them. A seller or an administrator also reads the mappings of the policy editor and validates a policy against them. With `?local=true` they come from the contract manager of the marketplace, not from the one of the organization.
 - `/credentialConfigs` keeps the credential configurations of an organization, paged, sorted and filtered by kind of credential. They can be global too (`credentialTemplates.defaults`), read-only for everybody.
 
 **Charging**
+
 - `/charging/api/assetManagement` lists, installs and removes the types of asset (plugins), reads one by its id and serves the file of an asset; a file is uploaded as multipart and the request goes on with its `Content-Length`.
 - The charging backend checks what is written about a product, a service, a resource or an offering before it is written, and is told after.
 - The proxy asks it to send an email to an organization, and an administrator can try the saved configuration of the email.
 
 **Compliance**
+
 - While a validation is in progress for a product specification the proxy keeps a record of it (a second request is refused with 409), tells the seller by email and lets an administrator cancel it with `DELETE /compliance/certificate/:specId`. `GET /compliance/certificate/:specId` says whether there is one. The record is removed when the certificate is uploaded, the request fails, or the specification is deleted.
 
 **Authentication**
+
 - The login is done by the proxy. OpenID Connect providers use `openid-client` with `state`, a `nonce` per login and PKCE; the others use OAuth2 with `state` and PKCE.
 - A user keeps the identity they had in version 11 with every provider. With `oidc-discover`, a token that carries a verifiable credential says who the user is by it (the person, their organization and their roles), as in version 11; a credential that is there and cannot be read refuses the login.
 - The role of a certifier is `auth.roles.certifier` (`certifier` by default; `BAE_LP_OAUTH2_ORG_CERTIFIER_ROLE`), and `/config` always gives it to the portal.
@@ -51,16 +66,20 @@ The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0
 - See [docs/authentication.md](docs/authentication.md) and a page for each provider.
 
 **Verifiable credentials (`vc`/SIOP)**
+
 - A provider of the core, which replaces the main provider with `BAE_LP_SIOP_ENABLED=true`. The profile and the roles come from the credential, and the access token is checked against the keys of the verifier.
 - The answer of `/poll` goes only to the browser that asked first. `BAE_LP_SIOP_CERT_ISSUERS` lists the issuers allowed for the credential of a certification.
 
 **Files**
+
 - `/file` streams the files of a seller to and from a file service (`fileService.*`), which keeps them behind the organization that uploaded them and checks size and type. A product or a service that names a file that is not the seller's is refused.
 
 **Blog, analytics and compliance**
+
 - Moved to the core, each with its own settings and switch. `/blog` is the route of the blog; `/domeblog` is an alias while `dome.enabled` is on. The analytics give a guest token for the dashboards of an Apache Superset, and the compliance check and the upload of a certificate are served by the proxy.
 
 **Operation**
+
 - `/health/live` and `/health/ready` (which follows MongoDB), an orderly shutdown on `SIGTERM` and `SIGINT` that waits for the requests in flight, and a MongoDB connection that is made again with a growing delay after an outage.
 - Structured logs with `pino` (`logging.format`: `pretty` or `json`), with identifiers and never bodies or secrets, and a line for every failure of a third party.
 - HTTPS from the configuration, and security headers, protection against cross-site requests and CORS from `security.*` and `http.cors.*`.

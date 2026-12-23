@@ -8,6 +8,7 @@ import { isRecord } from './related-party';
 import { isResourceId } from './resource-id.pipe';
 import { parseJson } from './specification/specifications';
 import { TmfProxy } from './tmf-proxy';
+import type { UpstreamResponse } from '../http-client/upstream-client';
 
 export interface OfferingSearchQuery {
     keyword: string | undefined;
@@ -26,6 +27,22 @@ const SORTS: Record<string, string> = {
     name: 'productOfferingName,asc',
     lastUpdate: 'productOfferingLastUpdate,asc',
     '-lastUpdate': 'productOfferingLastUpdate,desc'
+};
+
+/** A page of what the engine found: the ids, in its order, and how many there are in all when it says so. */
+export interface Found {
+    ids: string[];
+    total: number | undefined;
+}
+
+/** The answer of the catalog or party API with the total of the engine in `X-Total-Count`; as it was when the engine did not send one. */
+export const withTotal = (response: UpstreamResponse, total: number | undefined): UpstreamResponse => {
+    if (total === undefined) {
+        return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.set('x-total-count', String(total));
+    return { ...response, headers };
 };
 
 /**
@@ -57,7 +74,7 @@ export class MarketplaceSearch {
     async organizations(
         req: Request,
         query: { keyword: string | undefined; offset: string | undefined; limit: string | undefined }
-    ): Promise<string[]> {
+    ): Promise<Found> {
         const keyword = query.keyword?.trim() ?? '';
         const params = new URLSearchParams(
             this.pageOf({
@@ -87,11 +104,11 @@ export class MarketplaceSearch {
             ...AS_JSON,
             search: `?${params.toString()}`
         });
-        return this.idsOf(response.status, response.body, 'organisations');
+        return this.foundIn(response, 'organisations');
     }
 
     /** The ids of the offerings found, in the order of the engine. */
-    async offerings(req: Request, query: OfferingSearchQuery): Promise<string[]> {
+    async offerings(req: Request, query: OfferingSearchQuery): Promise<Found> {
         const keyword = query.keyword?.trim() ?? '';
         const { categories, filters } = this.filtersOf(query.categories);
         const body: Record<string, unknown> = { categories: await this.namesOf(req, categories), ...filters };
@@ -111,18 +128,20 @@ export class MarketplaceSearch {
             ...AS_JSON,
             search
         });
-        return this.idsOf(response.status, response.body, 'offerings');
+        return this.foundIn(response, 'offerings');
     }
 
-    private idsOf(status: number, body: string, what: string): string[] {
+    private foundIn({ status, body, headers }: UpstreamResponse, what: string): Found {
         const found = parseJson(body);
         if (status >= 400 || !Array.isArray(found)) {
             this.logger.warn({ statusCode: status, searching: what }, 'The search engine could not answer a search');
             throw new BadGatewayError('The search engine could not be asked');
         }
-        return (found as unknown[]).flatMap((one) =>
+        const ids = (found as unknown[]).flatMap((one) =>
             isRecord(one) && typeof one['id'] === 'string' && isResourceId(one['id']) ? [one['id']] : []
         );
+        const total = headers.get('x-total-count')?.trim() ?? '';
+        return { ids, total: /^\d+$/.test(total) ? Number(total) : undefined };
     }
 
     private pageOf(query: OfferingSearchQuery): string {

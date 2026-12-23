@@ -20,7 +20,7 @@ import {
 } from '../specification/specification-rules';
 import { parseJson } from '../specification/specifications';
 import type { UpstreamResponse } from '../../http-client/upstream-client';
-import { MarketplaceSearch } from '../marketplace-search';
+import { MarketplaceSearch, withTotal } from '../marketplace-search';
 import { TmfProxy } from '../tmf-proxy';
 import { LaunchRequirements } from './launch-requirements';
 
@@ -181,18 +181,20 @@ export class Offerings {
         const own = partyId !== undefined && asked.get('relatedParty.id') === partyId;
         const params = new URLSearchParams();
         let order: string[] | undefined;
+        // How many the engine found in all: the catalog API only counts the ids of this page
+        let total: number | undefined;
         const keyword = asked.get('keyword');
         if (this.search.enabled && (keyword !== undefined || asked.has('category.id'))) {
-            order = await this.search.offerings(req, {
+            ({ ids: order, total } = await this.search.offerings(req, {
                 keyword: asked.get('keyword'),
                 categories: asked.get('category.id'),
                 sort: asked.get('sort'),
                 offset: asked.get('offset'),
                 limit: asked.get('limit'),
                 organizationId: asked.get('relatedParty.id')
-            });
+            }));
             if (order.length === 0) {
-                this.proxy.reply(res, this.emptyList(), own ? PRIVATE : {});
+                this.proxy.reply(res, this.emptyList(total), own ? PRIVATE : {});
                 return;
             }
             params.set('id', order.join(','));
@@ -219,7 +221,7 @@ export class Offerings {
         });
         this.proxy.reply(
             res,
-            response.status >= 400 ? response : this.listed(req, response, order),
+            response.status >= 400 ? response : withTotal(this.listed(req, response, order), total),
             own ? PRIVATE : {}
         );
     }
@@ -253,10 +255,10 @@ export class Offerings {
             : { ...response, body: JSON.stringify(offerings) };
     }
 
-    private emptyList(): UpstreamResponse {
+    private emptyList(total = 0): UpstreamResponse {
         return {
             status: 200,
-            headers: new Headers({ 'content-type': 'application/json', 'x-total-count': '0' }),
+            headers: new Headers({ 'content-type': 'application/json', 'x-total-count': String(total) }),
             body: '[]'
         };
     }
