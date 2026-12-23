@@ -18,8 +18,11 @@ updates:
           - minor
           - patch
     ignore:
-      # The driver has to be the one mongoose depends on: it moves when mongoose moves
+      # The driver has to be the one mongoose depends on, or two copies are installed: it moves when mongoose moves
       - dependency-name: mongodb
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # The Nest CLI does not build with TypeScript 7 yet
+      - dependency-name: typescript
         update-types: ['version-update:semver-major']
       # The types follow the Node.js version of .nvmrc
       - dependency-name: '@types/node'
