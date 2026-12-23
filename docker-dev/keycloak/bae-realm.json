@@ -1,0 +1,55 @@
+{
+  "realm": "bae",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "bae-proxy",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "bae-proxy-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:8004/*"],
+      "webOrigins": ["http://localhost:8004"]
+    }
+  ],
+  "roles": {
+    "client": {
+      "bae-proxy": [{ "name": "admin" }, { "name": "seller" }, { "name": "customer" }, { "name": "orgAdmin" }]
+    }
+  },
+  "users": [
+    {
+      "username": "customer",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "customer@bae.test",
+      "firstName": "Test",
+      "lastName": "Customer",
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "clientRoles": { "bae-proxy": ["customer"] }
+    },
+    {
+      "username": "seller",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "seller@bae.test",
+      "firstName": "Test",
+      "lastName": "Seller",
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "clientRoles": { "bae-proxy": ["seller"] }
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@bae.test",
+      "firstName": "Test",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "clientRoles": { "bae-proxy": ["admin", "seller", "customer"] }
+    }
+  ]
+}

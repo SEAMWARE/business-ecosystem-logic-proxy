@@ -71,6 +71,8 @@ const SWITCHES: [string, string][] = [
 ];
 
 const VALUES: [string, string][] = [
+    ['policyTemplates.url', 'BAE_LP_POLICY_TEMPLATES_URL'],
+    ['policyTemplates.timeoutMs', 'BAE_LP_POLICY_TEMPLATES_TIMEOUT'],
     ['auth.idp.provider', 'BAE_LP_OAUTH2_PROVIDER'],
     ['auth.idp.server', 'BAE_LP_OAUTH2_SERVER'],
     ['auth.idp.clientId', 'BAE_LP_OAUTH2_CLIENT_ID'],

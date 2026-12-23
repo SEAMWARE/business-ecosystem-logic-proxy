@@ -24,7 +24,7 @@ tags:
   - name: credentialConfigs
     description: Templates of credential configuration, private to whoever made them.
   - name: policyTemplates
-    description: Templates of ODRL policy (the predefined policies of the portal), private to whoever made them.
+    description: Templates of ODRL policy (the predefined policies of the portal), kept by the contract manager.
   - name: compliance
     description: The compliance certificate of a product and the credential that a certifier uploads for it.
   - name: feedback
@@ -1717,13 +1717,20 @@ paths:
     get:
       tags: [policyTemplates]
       operationId: listPolicyTemplates
-      summary: The templates of the caller
+      summary: The templates of ODRL policy
       description: |
-        Only while the feature is on (`policyTemplates.enabled`, or the flag `policyTemplatesEnabled`); otherwise 404. The caller is who the request acts as: the organisation when `X-Organization` names one, else the user. It answers one page of only their templates, the last saved first unless `sort` says otherwise; `X-Total-Count` is how many there are in all (of the ones that match `q`, when it is given). Texts sort without regard to case.
+        The templates are the contract manager's (its PAP's), not the proxy's, and nobody owns them: a seller or an administrator reads them (a buyer gets 403). Only while the feature is on (`policyTemplates.enabled` with `policyTemplates.url`, or the flag `policyTemplatesEnabled`); otherwise 404. When the organisation the request acts for has set a contract management of another participant in its profile (the `contractManagement` characteristic), the page is that one's. The contract manager pages by page number and does not say how many there are, so `offset` has to be a multiple of `limit`, and `X-Total-Count` is what is known: the templates up to the next page, which is looked at when this one is full. A `sort` or `q` is ignored.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/RequestId'
+        - name: local
+          in: query
+          description: With `true`, the PAP of this contract manager is the one asked, whatever contract management the organisation has set in its profile. It is for what the marketplace itself serves, like the datasets of an uploaded file.
+          schema:
+            type: string
+            enum: ['true', 'false']
+            default: 'false'
         - name: limit
           in: query
           description: How many templates a page has, from 1 to 200.
@@ -1734,43 +1741,17 @@ paths:
             default: 20
         - name: offset
           in: query
-          description: How many templates are skipped.
+          description: How many templates are skipped; a multiple of `limit`.
           schema:
             type: integer
             minimum: 0
             default: 0
-        - name: sort
-          in: query
-          description: What to sort by, with `-` before it to go down.
-          schema:
-            type: string
-            enum: [name, -name, updatedAt, -updatedAt]
-            default: -updatedAt
-        - name: q
-          in: query
-          description: Keeps only the templates whose name has this text, without regard to case. The text is plain text, not a pattern.
-          schema:
-            type: string
-            maxLength: 100
-        - name: scope
-          in: query
-          description: Only the caller's own templates (`own`) or only the platform's (`platform`), instead of both.
-          schema:
-            type: string
-            enum: [own, platform]
-        - name: enabled
-          in: query
-          description: |
-            Only the templates of the platform that are switched on (`true`) or off (`false`); the caller's own are always on. Only an administrator gets the ones that are off: for anybody else the list is always what is on, whatever this says.
-          schema:
-            type: string
-            enum: ['true', 'false']
       responses:
         '200':
           description: The page of templates.
           headers:
             X-Total-Count:
-              description: How many templates there are in all, not only in this page.
+              description: How many templates are known, up to the next page.
               schema:
                 type: integer
           content:
@@ -1780,7 +1761,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/PolicyTemplate'
         '400':
-          description: A parameter is not valid.
+          description: A parameter is not valid, or the contract management of the organisation is incomplete.
           content:
             application/json:
               schema:
@@ -1797,12 +1778,28 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Not found
+        '502':
+          description: The contract manager, or the contract management of the organisation, could not be reached or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: The contract manager is not reachable
+        '503':
+          description: The contract manager does not have the PAP of the templates on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: The policy templates are not available at the contract manager
     post:
       tags: [policyTemplates]
       operationId: createPolicyTemplate
       summary: Make a template
       description: |
-        A name and a `policy` are needed. The name is free for the owner whatever its case. What is not in the list of fields is ignored, the owner above all: it is always the caller. Using a template is a copy made by the portal; the proxy does not keep which product took it.
+        Only an administrator (403 for anybody else, before the body is read). The contract manager makes it at its PAP, which gives its id; with a contract management of the organisation, at that one's.
       security:
         - bearerAuth: []
       parameters:
@@ -1815,13 +1812,13 @@ paths:
               $ref: '#/components/schemas/PolicyTemplateForm'
       responses:
         '201':
-          description: The template that was made, at version 1.
+          description: The template.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PolicyTemplate'
         '400':
-          description: The body is not valid.
+          description: The body is not valid, or the PAP did not accept the policy.
           content:
             application/json:
               schema:
@@ -1840,40 +1837,134 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Not found
-        '409':
-          description: The owner has another template with that name.
+        '502':
+          description: The contract manager could not be reached or failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: There is already a predefined policy with that name
-  /policyTemplates/platform:
+                error: The contract manager is not reachable
+  /policyTemplates/mappings:
+    get:
+      tags: [policyTemplates]
+      operationId: getPolicyMappings
+      summary: What a policy can use
+      description: |
+        The actions, operators, operands and so on that a policy can use at the PAP of the contract manager, or at that of the remote contract management of the organisation the request acts for. It is what the policy editor reads to build a policy, and it is given as the PAP gives it. A seller or an administrator (a buyer gets 403). Only while the feature is on; otherwise 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: local
+          in: query
+          description: With `true`, the PAP of this contract manager is the one asked, whatever contract management the organisation has set in its profile. It is for what the marketplace itself serves, like the datasets of an uploaded file.
+          schema:
+            type: string
+            enum: ['true', 'false']
+            default: 'false'
+      responses:
+        '200':
+          description: The mappings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '403':
+          description: The user is not a seller or an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+        '502':
+          description: The contract manager, or the contract management of the organisation, could not be reached or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+  /policyTemplates/validate:
     post:
       tags: [policyTemplates]
-      operationId: createPlatformPolicyTemplate
-      summary: Make a template of the platform
+      operationId: validatePolicy
+      summary: Whether a policy works against an input
       description: |
-        The same body as to make one of one's own (`PolicyTemplateForm`), but the template belongs to the platform: every user sees it and only an administrator changes it. Only an administrator (403 for anybody else, before the body is read). It is made enabled and not `readOnly`; its name is free among the templates of the platform, whatever its case.
+        The PAP evaluates the policy against an HTTP request (`testRequest`) or a JSON payload (`jsonInput`), not both, and nothing is stored. A policy that is not allowed is a normal answer (200, `allow: false` with its explanation); a policy that the PAP cannot translate is 400. It is done at the PAP of the contract manager, or at that of the remote contract management of the organisation the request acts for, which is never taken from the body: only `policy`, `testRequest`, `jsonInput` and `additionalContexts` are passed on. A seller or an administrator (a buyer gets 403), and the body is at most 200000 characters (413). The policy and the input are not logged. Only while the feature is on; otherwise 404.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/RequestId'
+        - name: local
+          in: query
+          description: With `true`, the PAP of this contract manager is the one asked, whatever contract management the organisation has set in its profile. It is for what the marketplace itself serves, like the datasets of an uploaded file.
+          schema:
+            type: string
+            enum: ['true', 'false']
+            default: 'false'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PolicyTemplateForm'
+              type: object
+              required: [policy]
+              properties:
+                policy:
+                  type: object
+                  additionalProperties: true
+                testRequest:
+                  type: object
+                  properties:
+                    method:
+                      type: string
+                      enum: [POST, PATCH, PUT, GET, DELETE]
+                    host:
+                      type: string
+                    path:
+                      type: string
+                    protocol:
+                      type: string
+                      enum: [https]
+                    body:
+                      type: object
+                      additionalProperties: true
+                    headers:
+                      type: object
+                      additionalProperties: true
+                jsonInput:
+                  type: object
+                  required: [payload]
+                  properties:
+                    payload:
+                      type: object
+                      additionalProperties: true
+                    subject:
+                      type: object
+                      additionalProperties: true
+                additionalContexts:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: true
       responses:
-        '201':
-          description: The template that was made, at version 1, with `scope` `platform`.
+        '200':
+          description: The result of the evaluation.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PolicyTemplate'
+                type: object
+                properties:
+                  allow:
+                    type: boolean
+                  explanation:
+                    type: array
+                    items:
+                      type: string
         '400':
-          description: The body is not valid.
+          description: The body is not valid, or the PAP cannot translate the policy.
           content:
             application/json:
               schema:
@@ -1883,39 +1974,47 @@ paths:
         '401':
           $ref: '#/components/responses/NotAuthenticated'
         '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: The feature is off.
+          description: The user is not a seller or an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+        '413':
+          description: The body is too long.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: Not found
-        '409':
-          description: The platform has another template with that name.
+                error: The validation is too long (at most 200000 characters)
+        '502':
+          description: The contract manager, or the contract management of the organisation, could not be reached or failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
-              example:
-                error: There is already a predefined policy with that name
   /policyTemplates/{id}:
     get:
       tags: [policyTemplates]
       operationId: getPolicyTemplate
-      summary: A template
-      description: |
-        The caller's own, or one of the platform that is switched on (an administrator also gets the ones that are off). What somebody else owns, or a template of the platform that is off for a user, is a 404, as if it did not exist.
+      summary: One template
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
         - name: id
           in: path
           required: true
+          description: The id the PAP gave to the template.
           schema:
             type: string
+        - $ref: '#/components/parameters/RequestId'
+        - name: local
+          in: query
+          description: With `true`, the PAP of this contract manager is the one asked, whatever contract management the organisation has set in its profile. It is for what the marketplace itself serves, like the datasets of an uploaded file.
+          schema:
+            type: string
+            enum: ['true', 'false']
+            default: 'false'
       responses:
         '200':
           description: The template.
@@ -1926,28 +2025,36 @@ paths:
         '401':
           $ref: '#/components/responses/NotAuthenticated'
         '404':
-          description: There is no such template for the caller, or the feature is off.
+          description: The template does not exist, or the feature is off.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: Predefined policy not found
+                error: Template not found
+        '502':
+          description: The contract manager could not be reached or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: The contract manager is not reachable
     put:
       tags: [policyTemplates]
       operationId: replacePolicyTemplate
-      summary: Replace a template
-      description: |
-        The template is replaced whole, with the same fields as to make one (a description that is left out is taken away), and goes up a version. Its id, owner and creation date stay.
+      summary: Replace a template whole
+      description: Only an administrator (403 for anybody else, before the body is read).
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
         - name: id
           in: path
           required: true
+          description: The id the PAP gave to the template.
           schema:
             type: string
+        - $ref: '#/components/parameters/RequestId'
       requestBody:
         required: true
         content:
@@ -1956,13 +2063,13 @@ paths:
               $ref: '#/components/schemas/PolicyTemplateForm'
       responses:
         '200':
-          description: The template as it is now.
+          description: The template.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PolicyTemplate'
         '400':
-          description: The body is not valid.
+          description: The body is not valid, or the PAP did not accept the policy.
           content:
             application/json:
               schema:
@@ -1974,102 +2081,59 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: There is no such template for the caller, or the feature is off.
+          description: The template does not exist, or the feature is off.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: Predefined policy not found
-        '409':
-          description: The owner has another template with that name.
+                error: Template not found
+        '502':
+          description: The contract manager could not be reached or failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: There is already a predefined policy with that name
+                error: The contract manager is not reachable
     delete:
       tags: [policyTemplates]
       operationId: deletePolicyTemplate
       summary: Remove a template
-      description: |
-        What was copied from it into a product stays as it is. A template of the platform is removed only by an administrator, and one that is `readOnly` by nobody (403).
+      description: Only an administrator (403 for anybody else).
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
         - name: id
           in: path
           required: true
+          description: The id the PAP gave to the template.
           schema:
             type: string
+        - $ref: '#/components/parameters/RequestId'
       responses:
         '204':
-          description: The template is gone.
+          description: Removed.
         '401':
           $ref: '#/components/responses/NotAuthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: There is no such template for the caller, or the feature is off.
+          description: The template does not exist, or the feature is off.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: Predefined policy not found
-  /policyTemplates/{id}/enabled:
-    patch:
-      tags: [policyTemplates]
-      operationId: switchPolicyTemplate
-      summary: Switch a template of the platform on or off
-      description: |
-        Only an administrator, and only for a template of the platform (the ones of a user are always on). A template that is off is not given to anybody else: it is not in their list and its id is a 404. It is allowed on a `readOnly` template, since it does not change what it holds, and it does not go up the version.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled]
-              properties:
-                enabled:
-                  type: boolean
-      responses:
-        '200':
-          description: The template as it is now.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PolicyTemplate'
-        '400':
-          description: The body is not valid, or the template is not one of the platform.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResult'
-        '401':
-          $ref: '#/components/responses/NotAuthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: There is no such template, or the feature is off.
+                error: Template not found
+        '502':
+          description: The contract manager could not be reached or failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResult'
               example:
-                error: Predefined policy not found
+                error: The contract manager is not reachable
   /domeblog:
     get:
       tags: [blog]
@@ -8638,54 +8702,31 @@ components:
           additionalProperties: true
     PolicyTemplate:
       type: object
-      required: [id, name, odrl, placeholders, appliesTo, scope, editable, readOnly, enabled, version, createdAt, updatedAt]
+      required: [id, name, odrl, placeholders, editable]
+      description: A template as the contract manager has it. Nobody owns it.
       properties:
         id:
           type: string
+          description: The one the PAP gave it.
         name:
           type: string
         description:
           type: string
-        scope:
-          type: string
-          enum: [own, platform]
-          description: "Whose it is: the caller's, or the platform's (everybody sees it, only an administrator writes it)."
         editable:
           type: boolean
-          description: "Whether the caller can replace or remove it: their own, or one of the platform that they administer and that is not `readOnly`."
-        readOnly:
-          type: boolean
-          description: "Loaded from the configuration: the API does not replace or remove it, for anybody."
-        enabled:
-          type: boolean
-          description: The administrator's switch of a template of the platform. Only an administrator ever gets one that is `false`; the caller's own are always `true`.
+          description: Whether the caller can replace or remove it, which only an administrator can.
         odrl:
           type: object
           description: The ODRL policy, as it was sent. It may have `{{KEY}}` tokens, each one defined in `placeholders`.
           additionalProperties: true
         naturalLanguage:
           type: string
-          description: Optional text with the same tokens, as the PAP's templates have it. Not used by the portal for now.
+          description: Optional text with the same tokens, as the PAP's templates have it.
         placeholders:
           type: array
           description: The values the policy asks for, one for each `{{KEY}}` token in it.
           items:
             $ref: '#/components/schemas/PolicyTemplatePlaceholder'
-        appliesTo:
-          type: array
-          description: Which uses the policy is meant for. Empty means all of them. It is a hint for the portal's pickers, not a rule.
-          items:
-            type: string
-            enum: [api, dataset, authorization, dsp-access, dsp-contract]
-        version:
-          type: integer
-          description: Starts at 1 and goes up every time the template is replaced.
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
     PolicyTemplateForm:
       type: object
       required: [name, odrl]
@@ -8713,12 +8754,6 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/PolicyTemplatePlaceholder'
-        appliesTo:
-          type: array
-          description: The uses it is meant for, once each. Left out or empty means all of them.
-          items:
-            type: string
-            enum: [api, dataset, authorization, dsp-access, dsp-contract]
     PolicyTemplatePlaceholder:
       type: object
       required: [key, name, type]

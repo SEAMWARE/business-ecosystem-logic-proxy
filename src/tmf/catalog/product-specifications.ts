@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { BadGatewayError, DomainError, ForbiddenError } from '../../common/domain-error';
@@ -21,10 +21,16 @@ import {
 } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
 import { FileGuards } from '../../files/file-guards';
+import { filePathsIn } from '../../files/file-policy';
 import { hasInvalidProfilePicture } from './launch-requirements';
 import { orchestrationPlanProblem } from './orchestration-plan';
 import { PriceReferences } from './price-references';
-import { removedCharacteristicIds, validCharacteristics } from './product-rules';
+import {
+    changesLockedCharacteristics,
+    removedCharacteristicIds,
+    validCharacteristics,
+    withContractManagementTarget
+} from './product-rules';
 
 type Json = Record<string, unknown>;
 
@@ -88,8 +94,6 @@ const reasonOf = (error: unknown): string => (error instanceof Error ? error.mes
  */
 @Injectable()
 export class ProductSpecifications extends Specifications {
-    private readonly log = new Logger(ProductSpecifications.name);
-
     constructor(
         proxy: TmfProxy,
         owned: OwnedResources,
@@ -183,6 +187,12 @@ export class ProductSpecifications extends Specifications {
                 422
             );
         }
+        if (statusOf(current['lifecycleStatus']) !== 'active' && changesLockedCharacteristics(current, changes)) {
+            throw new DomainError(
+                'The access policy and the credentials configuration can only be changed in active product specifications',
+                422
+            );
+        }
         if (
             (changes['isBundle'] || changes['bundledProductSpecification']) &&
             statusOf(current['lifecycleStatus']) !== 'active'
@@ -249,6 +259,8 @@ export class ProductSpecifications extends Specifications {
         ) {
             throw new DomainError('Invalid product spec characteristics', 422);
         }
+        // Last, so that what the seller sent about it is not what is checked nor kept
+        withContractManagementTarget(product, filePathsIn(product).length > 0);
         const problem = orchestrationPlanProblem(product['orchestrationPlan']);
         if (problem !== undefined) {
             throw new DomainError(problem, 422);

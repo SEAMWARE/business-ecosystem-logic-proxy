@@ -3,4 +3,7 @@ allowBuilds:
   core-js: false
   mongodb-memory-server: false
 minimumReleaseAgeExclude:
-  - '@seamware/bae-frontend@1.0.0-rc.1 || 5.0.0'
+  - '@seamware/bae-frontend@1.0.0-rc.1 || 5.0.0 || 5.1.0'
+# @nestjs/cli 12.0.15 pins a minimatch with a known vulnerability; remove once it is updated to 12.1.0 or later
+overrides:
+  minimatch@11.0.9: 11.0.10

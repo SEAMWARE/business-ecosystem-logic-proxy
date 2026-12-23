@@ -34,7 +34,6 @@ export class MongoPlatformRecords extends PlatformRecords {
     async list(collection: PlatformCollection): Promise<PlatformRecord[]> {
         const found = await (await this.collection(collection)).find({}).toArray();
         return found.map(({ _id, ...record }) => {
-            void _id;
             return record as PlatformRecord;
         });
     }
@@ -59,6 +58,6 @@ export class MongoPlatformRecords extends PlatformRecords {
     }
 
     async ensureUniqueIds(collection: PlatformCollection): Promise<void> {
-        await (await this.collection(collection)).createIndex({ id: 1 }, { unique: true });
+        await (await this.collection(collection)).createIndexes([{ key: { id: 1 }, unique: true }]);
     }
 }

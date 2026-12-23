@@ -1,59 +1,40 @@
-# Business API Ecosystem Logic Proxy Dev Docker
+# Development environment
 
-This directory includes a *Dockerfile* and a *docker-compose.yml* files that enable using a completely configured Ubuntu 20.04
-machine, with all the software dependencies installed, for developing stuff over the business-ecosystem-logic-proxy
-software.
+A Docker Compose file with the proxy and what it needs to be tried by hand:
 
-The first step for using this container is building it, you can do that with the following command:
+| Service | Address | What it is |
+|---|---|---|
+| `proxy` | http://localhost:8004 | The proxy, built from [`docker/Dockerfile`](../docker/Dockerfile) |
+| `mongo` | localhost:27017 | The database of the proxy |
+| `tmforum` | http://localhost:8081 | The TMForum APIs (all in one process), over `scorpio` and `postgis` |
+| `keycloak` | http://keycloak.localhost:8180 | The login, with the realm [`bae`](./keycloak/bae-realm.json) |
 
-```
-docker build -t proxy-dev .
-```
+It is for development: the secrets are in the compose file and the users of the realm have a known password.
 
-Then, you can run the container as well as another one containing MongoDB using the following command:
-
-```
-docker compose up
-```
-
-You can stop the containers with the following command:
+## Start it
 
 ```
-docker compose stop
+docker compose up --build
 ```
 
-And start them again with:
+Open http://localhost:8004 and log in with one of the users of the realm, all with the password `password`:
 
-```
-docker compose start
-```
+| User | Roles |
+|---|---|
+| `customer` | customer |
+| `seller` | seller |
+| `admin` | admin, seller, customer |
 
-Moreover, you can terminate the containers with:
+The administration console of Keycloak is at http://keycloak.localhost:8180 (`admin` / `admin`).
 
-```
-docker compose down
-```
+To stop it, `docker compose down`; add `-v` to also delete the data of MongoDB and PostgreSQL.
 
-The provided *docker-compose.yml* file is creating a volume called *proxy-data* which includes all the saved information
-in MongoDB, so you can persist it or used it as a backup.
+## Notes
 
-In addition, docker compose is going to create a volume over the main folder of the sources, so you can modify,
-test or execute the software inside the container. To access to the container execute the following command:
-
-```
-docker exec -ti dockerdev_proxy_1 /bin/bash
-```
-
-## Development setup
-
-In order to setup a local development environment, running the Logic Proxy, TMForum APIs and the Context Broker, the following steps need to be taken:
-
-> :warning: The scripts are tested on Ubuntu and require [mustache](https://mustache.github.io/), [docker](https://docs.docker.com/engine/install/) and [docker compose](https://docs.docker.com/compose/install/) to be available.
-
-1. Configure version and TMForum-APIs to be included at [tmforum.yaml](./tmforum.yaml). It already contains sane defaults and only needs to be touched if something very specific is required.
-2. In case additional configuration is required, add as env-var in the [proxy-env.mustache](./proxy-env.mustache) file. 
-2. Execute the [start-dev.sh](./start-dev.sh). It will create a temporary folder(```target```), build the proxy-image from the current code, render the templates and start the docker environment. 
-
-Follow the instructions of the script, in case you want to preserve data between executions and want to access the logs.
-
-> :warning: The current setup does not include any authorization/authentication components. At the moment it needs to be configured individually. 
+- The proxy builds the login URL and calls the realm with the same address (`auth.idp.server`). `keycloak.localhost` is
+  127.0.0.1 for the browser, and the proxy container reaches it through `extra_hosts`, so nothing is needed in `/etc/hosts`.
+- The charging backend and the other services the proxy can use are not here; the routes that need them answer with an error.
+- Any setting of the proxy is an environment variable of the `proxy` service (`BAE_<SECTION>__<KEY>`, see
+  [`config/default.yaml`](../config/default.yaml)).
+- The images of Keycloak, Scorpio, PostGIS and the TMForum APIs can be changed with `KEYCLOAK_IMAGE`, `SCORPIO_IMAGE`,
+  `POSTGIS_IMAGE` and `TMFORUM_IMAGE`.

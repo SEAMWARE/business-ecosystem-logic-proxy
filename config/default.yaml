@@ -129,9 +129,9 @@ credentialTemplates:
 
 policyTemplates:
   enabled: false
-  # The predefined policies that the platform ships (visible to every user, read-only), by key; see docs/kubernetes.md. None by default.
-  defaults: {}
-
+  # The contract manager that keeps the templates of ODRL policy (the predefined policies). Without it the feature is not available
+  # url: http://contract-management:8080
+  timeoutMs: 10000
 blueprints:
   enabled: true
 
@@ -220,6 +220,7 @@ portal:
 
 web:
   staticFiles: ""
+  themesDir: ""
 
 stats:
   ttlMs: 86400000

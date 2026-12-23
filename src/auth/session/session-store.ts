@@ -50,6 +50,8 @@ export class AuthSessionStore extends Store {
     }
 
     private ttlOf(session: SessionData): number {
+        // Deprecated only for setting it: reading it is how a store learns when the cookie ends
+        // oxlint-disable-next-line typescript/no-deprecated
         const expires = session.cookie?.expires;
         if (expires === undefined || expires === null) {
             return this.defaultTtlMs;
