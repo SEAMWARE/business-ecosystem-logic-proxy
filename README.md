@@ -1,7 +1,7 @@
 # Business Ecosystem Logic Proxy
 
 [![](https://nexus.lab.fiware.org/repository/raw/public/badges/chapters/data-monetization.svg)](https://www.fiware.org/developers/catalogue/)
-[![License badge](https://img.shields.io/github/license/FIWARE-TMForum/Business-API-Ecosystem.svg)](https://opensource.org/licenses/AGPL-3.0)
+[![License badge](https://img.shields.io/github/license/SEAMWARE/business-ecosystem-logic-proxy.svg)](https://opensource.org/licenses/AGPL-3.0)
 [![](https://img.shields.io/badge/tag-fiware-orange.svg?logo=stackoverflow)](http://stackoverflow.com/questions/tagged/fiware)
 [![Support](https://img.shields.io/badge/support-askbot-yellowgreen.svg)](https://ask.fiware.org)
 <br>
