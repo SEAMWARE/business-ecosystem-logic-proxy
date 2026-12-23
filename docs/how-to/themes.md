@@ -33,7 +33,7 @@ The name of the folder has lowercase letters, digits and hyphens.
 
 3. Open the portal.
 
-In a container, mount the directory:
+With Docker Compose, mount the directory:
 
 ```yaml
 proxy:
@@ -43,6 +43,84 @@ proxy:
   environment:
     - BAE_WEB__THEMES_DIR=/opt/themes
     - BAE_LP_THEME=acme
+```
+
+## On Kubernetes
+
+The theme has to reach the pod as a directory. There are two ways, and the proxy needs no different configuration for either beyond
+`BAE_WEB__THEMES_DIR` and the name of the theme. Check that your chart lets you add volumes and init containers to the proxy.
+
+| | ConfigMap | Image with the theme |
+|---|---|---|
+| Size | Up to 1 MiB in total | No practical limit |
+| Fits | Colors, texts and SVG logos | Themes with photos or fonts |
+| To change it | Update the ConfigMap | Build an image and change its tag |
+
+### With a ConfigMap
+
+A key of a ConfigMap cannot contain `/`, so `items` rebuilds the folders of the theme:
+
+```bash
+kubectl create configmap acme-theme \
+  --from-file=theme.json=acme/theme.json \
+  --from-file=theme.css=acme/theme.css \
+  --from-file=es.json=acme/i18n/es.json \
+  --from-file=logo.svg=acme/assets/logo.svg
+```
+
+```yaml
+containers:
+  - name: proxy
+    env:
+      - { name: BAE_WEB__THEMES_DIR, value: /opt/themes }
+      - { name: BAE_LP_THEME, value: acme }
+    volumeMounts:
+      - { name: themes, mountPath: /opt/themes, readOnly: true }
+volumes:
+  - name: themes
+    configMap:
+      name: acme-theme
+      items:
+        - { key: theme.json, path: acme/theme.json }
+        - { key: theme.css, path: acme/theme.css }
+        - { key: es.json, path: acme/i18n/es.json }
+        - { key: logo.svg, path: acme/assets/logo.svg }
+```
+
+Every file of the theme needs its line in `items`. An image that does not fit can stay out of the ConfigMap, because the paths under
+`assets` in `theme.json` also accept `https:` URLs.
+
+Kubernetes updates the mounted files some time after the ConfigMap changes, and browsers see them when they reload. Do not mount it with
+`subPath`, which never updates.
+
+### With an image
+
+Build an image that only holds the themes, from a directory with one folder per theme:
+
+```dockerfile
+FROM busybox:1.36
+COPY themes/ /themes/
+```
+
+An init container copies them to a volume that the proxy reads:
+
+```yaml
+initContainers:
+  - name: theme
+    image: <registry>/acme-theme:1.0.0
+    command: ["sh", "-c", "cp -r /themes/. /opt/themes/"]
+    volumeMounts:
+      - { name: themes, mountPath: /opt/themes }
+containers:
+  - name: proxy
+    env:
+      - { name: BAE_WEB__THEMES_DIR, value: /opt/themes }
+      - { name: BAE_LP_THEME, value: acme }
+    volumeMounts:
+      - { name: themes, mountPath: /opt/themes, readOnly: true }
+volumes:
+  - name: themes
+    emptyDir: {}
 ```
 
 ## Configuration
