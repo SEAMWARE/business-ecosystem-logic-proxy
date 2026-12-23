@@ -21,7 +21,7 @@ const PRODUCTS = '/charging/api/assetManagement/assets/validateJob';
 const SERVICES = '/charging/api/assetManagement/assets/validateServiceJob';
 const RESOURCES = '/charging/api/assetManagement/assets/validateResourceJob';
 const OFFERINGS = '/charging/api/assetManagement/assets/offeringJob';
-const NOTIFY = '/charging/api/orderManagement/notify';
+const NOTIFY_COMPLIANCE = '/charging/api/orderManagement/notify/compliance';
 
 /**
  * What the charging backend is told about the products, the services, the resources and the offerings of the catalog. Before a
@@ -30,6 +30,8 @@ const NOTIFY = '/charging/api/orderManagement/notify';
  * failure of that is only logged: it is not for the client, since the catalog already has the change. The routes and the `action` of
  * each call are the backend's, and are known only here.
  */
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
 @Injectable()
 export class ChargingAssets {
     private readonly logger = new Logger(ChargingAssets.name);
@@ -91,16 +93,18 @@ export class ChargingAssets {
     }
 
     /**
-     * Asks the charging backend to send an email to an organisation. The message is sent as it is, so whoever calls has to have escaped what is not
-     * theirs. It is only a notice: a failure is logged, with the organisation and not the text, and goes no further.
+     * Tells the charging backend that the validation of a product was requested; it writes and sends the emails to the compliance team and to the
+     * seller. It is only a notice: a failure is logged and goes no further.
      */
-    async notifyOrganization(req: Request, organizationId: string, subject: string, message: string): Promise<void> {
+    async notifyComplianceValidation(req: Request, organizationId: string, product: unknown): Promise<void> {
+        const named = isRecord(product) ? product : {};
+        const reference = { id: textOf(named['id']), name: textOf(named['name']) };
         try {
             const response = await this.proxy.send(req, {
                 upstream: 'charging',
-                path: NOTIFY,
+                path: NOTIFY_COMPLIANCE,
                 method: 'POST',
-                body: JSON.stringify({ recipient: organizationId, subject, message }),
+                body: JSON.stringify({ recipient: organizationId, product: reference }),
                 ...AS_JSON,
                 search: ''
             });
