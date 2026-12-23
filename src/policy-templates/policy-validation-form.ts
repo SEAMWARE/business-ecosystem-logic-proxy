@@ -31,7 +31,7 @@ export const policyValidationForm = z
         additionalContexts: z.array(object).max(20).optional()
     })
     .refine((form) => form.testRequest === undefined || form.jsonInput === undefined, {
-        message: 'Give a testRequest or a jsonInput, not both',
+        error: 'Give a testRequest or a jsonInput, not both',
         path: ['jsonInput']
     });
 
