@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Business Ecosystem Logic Proxy
-  version: 13.0.0 # x-release-please-version
+  version: 13.1.0 # x-release-please-version
   description: |
     Endpoints implemented by the Nest application. Requests that match none of them are handled by the
     legacy Express application, whose routes are not described in this document.
