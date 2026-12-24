@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { BadGatewayError, DomainError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
 import { OperatorService } from '../../operator/operator.service';
-import { MarketplaceSearch } from '../marketplace-search';
+import { MarketplaceSearch, withTotal } from '../marketplace-search';
 import { isRecord, partyIdsInRole } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
 import { parseJson } from '../specification/specifications';
@@ -62,13 +62,13 @@ export class ProviderDirectory {
     // ---- With a search engine
 
     private async listFound(req: Request, res: Response, query: URLSearchParams, keyword: string): Promise<void> {
-        const ids = await this.search.organizations(req, {
+        const { ids, total } = await this.search.organizations(req, {
             keyword,
             offset: query.get('offset') ?? undefined,
             limit: query.get('limit') ?? undefined
         });
         if (ids.length === 0) {
-            this.proxy.reply(res, this.page([], 0));
+            this.proxy.reply(res, this.page([], total ?? 0));
             return;
         }
         const params = new URLSearchParams({ id: ids.join(','), limit: query.get('limit') ?? String(ids.length) });
@@ -93,7 +93,7 @@ export class ProviderDirectory {
                 (place.get(isRecord(a) ? String(a['id']) : '') ?? 0) -
                 (place.get(isRecord(b) ? String(b['id']) : '') ?? 0)
         );
-        this.proxy.reply(res, { ...response, body: JSON.stringify(ordered) });
+        this.proxy.reply(res, withTotal({ ...response, body: JSON.stringify(ordered) }, total));
     }
 
     // ---- Without one

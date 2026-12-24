@@ -119,6 +119,7 @@ describe('the directory of providers', () => {
     }
     let asked: Asked[];
     let engine: string;
+    let engineTotal: string | undefined;
     let offersFail: boolean;
     const SELLER = (id: string) => ({ id, role: 'Seller' });
     const BUYER = { id: 'p-ana', role: 'Buyer' };
@@ -158,6 +159,9 @@ describe('the directory of providers', () => {
             const target = new URL(`http://x${request?.url ?? ''}`);
             asked.push({ method: request?.method, path: target.pathname, search: target.searchParams });
             if (target.pathname.startsWith('/api/searchOrganizations')) {
+                if (engineTotal !== undefined) {
+                    res.setHeader('x-total-count', engineTotal);
+                }
                 upstream.json(res, 200, engine);
             } else if (target.pathname.endsWith('/productOffering')) {
                 const honoured = target.searchParams.get('relatedParty.role*') !== null;
@@ -260,6 +264,14 @@ describe('the directory of providers', () => {
                 BAE_UPSTREAMS__SEARCH__HOST: '127.0.0.1',
                 BAE_UPSTREAMS__SEARCH__PORT: String(upstream.port)
             });
+        });
+
+        it('gives the total of the engine, not the count of the ids of the page', async () => {
+            engine = JSON.stringify([{ id: 'org-b' }, { id: 'org-a' }]);
+            engineTotal = '37';
+            const res = await call('/party/organization?keyword=cloud&offset=0&limit=2', { base: withEngine });
+            expect(res.headers.get('x-total-count')).toBe('37');
+            engineTotal = undefined;
         });
 
         it('is what the engine finds, in its order, paged by the engine', async () => {

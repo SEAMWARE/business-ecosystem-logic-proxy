@@ -50,6 +50,7 @@ const make = (extra: object = {}) => ({
 interface Reply {
     status: number;
     body: string;
+    headers?: Record<string, string>;
 }
 interface Seen {
     method: string | undefined;
@@ -171,6 +172,9 @@ beforeEach(() => {
             if (request?.method === 'DELETE') {
                 delete stored[kind][decodeURIComponent(id)];
             }
+        }
+        for (const [name, value] of Object.entries(reply.headers ?? {})) {
+            res.setHeader(name, value);
         }
         upstream.json(res, reply.status, reply.body);
     });
@@ -329,6 +333,15 @@ describe('listing the offerings', () => {
         expect(query?.get('limit')).toBe('2');
         expect(query?.has('keyword')).toBe(false);
         expect(query?.has('lifecycleStatus')).toBe(false);
+    });
+
+    it('gives the total of the search engine, not the count of the ids of the page', async () => {
+        engine = { ...engine, headers: { 'x-total-count': '37' } };
+        const page = await fetch(`${url}/catalog/productOffering?keyword=data&offset=0&limit=2`);
+        expect(page.headers.get('x-total-count')).toBe('37');
+        engine = { status: 200, body: '[]', headers: { 'x-total-count': '37' } };
+        const beyond = await fetch(`${url}/catalog/productOffering?keyword=data&offset=40&limit=2`);
+        expect(beyond.headers.get('x-total-count')).toBe('37');
     });
 
     it('answers an empty list when the search engine finds nothing, and when the engine cannot be asked', async () => {

@@ -10,7 +10,6 @@ import { TmfProxy } from '../tmf/tmf-proxy';
 import { ChargingAssets } from '../tmf/charging-assets';
 import { complianceFileAddresses, organizationFields } from './compliance-form';
 import { ComplianceValidations } from './compliance-validations';
-import { VALIDATION_REQUESTED_SUBJECT, validationRequestedMessage } from './validation-notice';
 import { fetchPublicFile, PublicFileError, type PublicFile } from './public-file';
 import { outboundFetch } from '../http-client/outbound-fetch';
 
@@ -113,12 +112,7 @@ export class ComplianceService {
             throw error;
         }
         // Only a notice: the answer does not wait for it, and it cannot change it
-        void this.charging.notifyOrganization(
-            req,
-            partyId,
-            VALIDATION_REQUESTED_SUBJECT,
-            validationRequestedMessage(spec, new Date())
-        );
+        void this.charging.notifyComplianceValidation(req, partyId, spec);
         return result;
     }
 

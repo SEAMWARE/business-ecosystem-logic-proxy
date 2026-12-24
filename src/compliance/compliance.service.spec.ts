@@ -49,13 +49,13 @@ const settings = (extra: Record<string, unknown> = {}) => ({
 const lock = vi.fn(async (_specId: string, _partyId: string) => undefined);
 const release = vi.fn(async (_specId: string) => true);
 const requestedBy = vi.fn(async (_specId: string, _partyId: string): Promise<Date | undefined> => undefined);
-const notifyOrganization = vi.fn(async (..._told: unknown[]) => undefined);
+const notifyComplianceValidation = vi.fn(async (..._told: unknown[]) => undefined);
 const serviceWith = (dome: Record<string, unknown> = {}) =>
     new ComplianceService(
         { send } as unknown as TmfProxy,
         { auth: { roles: { seller: 'Seller' } }, compliance: settings(dome) } as unknown as AppConfigService,
         { lock, release, requestedBy } as unknown as ComplianceValidations,
-        { notifyOrganization } as unknown as ChargingAssets
+        { notifyComplianceValidation } as unknown as ChargingAssets
     );
 const as = (partyId: string | undefined, accessToken = 'user-token') =>
     ({ user: { partyId, accessToken } }) as unknown as Request;
@@ -65,7 +65,7 @@ const body = (id = SPEC_ID) =>
 beforeAll(() => compliance.start());
 afterAll(() => compliance.stop());
 beforeEach(() => {
-    for (const mock of [lock, release, requestedBy, notifyOrganization]) {
+    for (const mock of [lock, release, requestedBy, notifyComplianceValidation]) {
         mock.mockClear();
     }
     lock.mockResolvedValue(undefined);
@@ -199,29 +199,23 @@ describe('ComplianceService', () => {
 });
 
 describe('ComplianceService: the validation in progress', () => {
-    it('is recorded for the seller before the compliance service is asked, and the seller is told by email with what is theirs escaped', async () => {
-        answers[`tmforum.catalog /productSpecification/${encodeURIComponent(SPEC_ID)}`] = {
-            status: 200,
-            body: { ...(spec as object), name: '<img src=x onerror=alert(1)> & Co' }
-        };
+    it('is recorded for the seller before the compliance service is asked, and the charging backend is told which product it is', async () => {
         await serviceWith().requestCertificate(as('p-acme'), body());
         expect(lock).toHaveBeenCalledExactlyOnceWith(SPEC_ID, 'p-acme');
         expect(lock.mock.invocationCallOrder[0]).toBeLessThan(
             vi.mocked(fetchPublicFile).mock.invocationCallOrder[0] ?? Infinity
         );
         expect(release).not.toHaveBeenCalled();
-        const [, organizationId, subject, message] = notifyOrganization.mock.calls[0] ?? [];
+        const [, organizationId, product] = notifyComplianceValidation.mock.calls[0] ?? [];
         expect(organizationId).toBe('p-acme');
-        expect(subject).toBe('Compliance profile validation requested');
-        expect(message).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; Co');
-        expect(message).not.toContain('<img');
+        expect(product).toMatchObject({ id: SPEC_ID });
     });
 
     it('is refused while another one is in progress, without asking the compliance service or sending any notice', async () => {
         lock.mockRejectedValue(new DomainError('Product specification validation already in progress', 409));
         await expect(serviceWith().requestCertificate(as('p-acme'), body())).rejects.toMatchObject({ status: 409 });
         expect(compliance.seen).toBeUndefined();
-        expect(notifyOrganization).not.toHaveBeenCalled();
+        expect(notifyComplianceValidation).not.toHaveBeenCalled();
         expect(release).not.toHaveBeenCalled();
     });
 
@@ -232,7 +226,7 @@ describe('ComplianceService: the validation in progress', () => {
             message: 'Not enough files'
         });
         expect(release).toHaveBeenCalledExactlyOnceWith(SPEC_ID);
-        expect(notifyOrganization).not.toHaveBeenCalled();
+        expect(notifyComplianceValidation).not.toHaveBeenCalled();
 
         release.mockRejectedValue(new Error('database down'));
         vi.mocked(fetchPublicFile).mockRejectedValue(new PublicFileError('could not be fetched', 'failed'));

@@ -518,6 +518,24 @@ describe('PATCH /ordering/productOrder/:id by a seller', () => {
         expect(sentTo('POST', `${CHARGING}/completed/${encodeURIComponent(ID)}`)).toBeDefined();
     });
 
+    it.each(['inProgress', 'completed'])(
+        'tells the charging backend of a completed item while another is still to do, when it was %s',
+        async (before) => {
+            current = {
+                status: 200,
+                body: order({
+                    productOrderItem: [item('i-1', SHOP, before), item('i-2', SHOP, 'inProgress')]
+                })
+            };
+
+            const res = await patch(seller(), update('completed'));
+
+            expect(res.status).toBe(200);
+            expect(bodyOf(sentTo('PATCH', ORDERING))['state']).toBe('inProgress');
+            expect(sentTo('POST', `${CHARGING}/completed/${encodeURIComponent(ID)}`)).toBeDefined();
+        }
+    );
+
     it('says that the order was completed when the charging backend could not be told', async () => {
         current = { status: 200, body: order({ productOrderItem: [item('i-1', SHOP, 'inProgress')] }) };
         charging = () => ({ status: 500, body: '{}' });
@@ -525,7 +543,9 @@ describe('PATCH /ordering/productOrder/:id by a seller', () => {
         const res = await patch(seller(), update('completed'));
 
         expect(res.status).toBe(502);
-        expect(((await res.json()) as { error: string }).error).toContain(`The order ${ID} was completed`);
+        expect(((await res.json()) as { error: string }).error).toContain(
+            `The items of the order ${ID} were completed`
+        );
     });
 
     it('is refused for an item that is not theirs, for a field of an item, and for anything but items and notes', async () => {

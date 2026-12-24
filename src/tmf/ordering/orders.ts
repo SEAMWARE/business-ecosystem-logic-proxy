@@ -530,19 +530,21 @@ export class Orders {
             ...AS_JSON,
             search: ''
         });
+        // Whether or not the item was completed before, so that sending the state again retries the notice
+        const completedSome = (changes['productOrderItem'] as Json[]).some((item) => item['state'] === 'completed');
         if (response.status < 400) {
             this.logger.log(
                 { orderId: id, change: 'items', ...(state === undefined ? {} : { state }) },
                 'A product order was changed by a seller'
             );
-            if (state === 'completed') {
+            if (completedSome) {
                 await this.notifyCompleted(req, id);
             }
         }
         this.answer(res, response, partyId);
     }
 
-    /** The charging backend creates what was bought when the order is completed; when it cannot, the seller has to send the state again. */
+    /** The charging backend creates what was bought of the completed items; when it cannot, the seller has to send the state again. */
     private async notifyCompleted(req: Request, id: string): Promise<void> {
         try {
             await this.charging(
@@ -555,10 +557,10 @@ export class Orders {
             const reason = error instanceof DomainError ? error.message : 'The server has failed processing your order';
             this.logger.warn(
                 { orderId: id, err: error },
-                'An order was completed and the charging backend could not be notified'
+                'Order items were completed and the charging backend could not be notified'
             );
             throw new BadGatewayError(
-                `The order ${id} was completed and the charging backend could not be notified: ${reason}. Send the state again to notify it`
+                `The items of the order ${id} were completed and the charging backend could not be notified: ${reason}. Send the state again to notify it`
             );
         }
     }
