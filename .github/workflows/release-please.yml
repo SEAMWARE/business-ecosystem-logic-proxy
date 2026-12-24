@@ -1,0 +1,36 @@
+name: Release PR
+
+# Keeps a release PR up to date from the Conventional Commits merged into master. Merging it creates the X.Y.Z tag and
+# the GitHub release, and the tag triggers publish.yml, which publishes the image.
+#
+# Uses the seamware-ci app: tags and PRs created with GITHUB_TOKEN do not trigger other workflows.
+
+on:
+  push:
+    branches:
+      - master
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          target-branch: master
