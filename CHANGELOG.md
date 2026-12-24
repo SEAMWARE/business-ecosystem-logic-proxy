@@ -8,6 +8,20 @@ It needs a charging backend with `orderManagement/notify/compliance` and with co
 - The charging backend is told when a seller completes an order item, not only when the whole order is completed. An older charging backend would also create what is not completed yet.
 - With a search engine, `X-Total-Count` of the offerings and of the providers is the total the engine found. It was the number of items in the page.
 
+## [13.1.0](https://github.com/SEAMWARE/business-ecosystem-logic-proxy/compare/13.0.0...13.1.0) (2026-12-24)
+
+
+### Features
+
+* compliance emails, completion by item and search total from upstream 12.4 ([f64ee90](https://github.com/SEAMWARE/business-ecosystem-logic-proxy/commit/f64ee90b27cf82e082a1e73fb75d99eb2ad702d6))
+* **compliance:** let the charging backend write and send the validation emails ([fd4e8cc](https://github.com/SEAMWARE/business-ecosystem-logic-proxy/commit/fd4e8cc455df11b596a2e7100a99cc8cf36ec347))
+* **ordering:** tell the charging backend of each completed order item ([b96caf4](https://github.com/SEAMWARE/business-ecosystem-logic-proxy/commit/b96caf452a4eab117f9deab78955fe1ab1472608))
+
+
+### Bug Fixes
+
+* **search:** give the total of the search engine in X-Total-Count ([6da0930](https://github.com/SEAMWARE/business-ecosystem-logic-proxy/commit/6da093033e60265774d385e36302889e75c6ebaa))
+
 ## 13.0.0
 
 The proxy is a NestJS application on Express 5 and Node.js 26. It follows 12.3.0, the last release of the Express 4 application, which is gone, with `config.js`, Passport and its strategies. Each API is a controller with its routes written out, taken from what the portal calls; what is not listed is not proxied.
