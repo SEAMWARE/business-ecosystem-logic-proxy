@@ -9,10 +9,10 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@nestjs/common": "^12.7.4",
-    "@nestjs/core": "^12.7.4",
-    "@nestjs/mongoose": "^12.0.2",
-    "@nestjs/platform-express": "^12.7.4",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/mongoose": "^12.0.3",
+    "@nestjs/platform-express": "^12.7.6",
     "@nestjs/terminus": "^12.2.1",
     "@prometheus-io/client": "^0.16.1",
     "@seamware/bae-frontend": "5.1.0",
@@ -38,8 +38,8 @@
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
-    "@nestjs/cli": "^12.0.15",
-    "@nestjs/testing": "^12.7.4",
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/testing": "^12.7.6",
     "@swc/core": "^1.16.32",
     "@types/body-parser": "^2.2.0",
     "@types/busboy": "1.5.5",
